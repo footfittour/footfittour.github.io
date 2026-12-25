@@ -313,6 +313,14 @@ a.btn{text-decoration:none;color:inherit} a.btn.y{color:#000}
 .vote.ask .opts>button.off{background:#242424;color:#fff} .vote.ask small{color:var(--mute);opacity:1}
 .steps{padding-inline-start:22px;display:grid;gap:8px;margin:10px 0}
 
+/* Arabic version: right to left, its own letter shapes need more height and no letter spacing */
+.lang{min-width:44px;height:44px;padding:0 10px;border-radius:99px;border:1.5px solid var(--line);font-weight:700;font-size:14px;line-height:1;text-align:center;flex:none}
+html[lang=ar] *{letter-spacing:0!important} html[lang=ar] :is(h1,h2,h3,.side,.team,.pcts span,.vote .opts>*,.nx b,.top .t){line-height:1.4}
+html[lang=ar] .ar :is(h2,.btn,input,p,label){font-family:var(--body)}
+[dir=rtl] .tl .s0 .tx{text-align:left} [dir=rtl] .rs.num{direction:rtl} [dir=rtl] .time .c{text-align:right}
+[dir=rtl] .intro .ttl{line-height:1.35} [dir=rtl] .tbl th{font-size:11.5px}
+@media(max-width:400px){html[lang=en] .top .t{font-size:12px} .lang{padding:0 7px}}
+
 </style>
 </head>
 <body>
@@ -733,6 +741,113 @@ const Store = (() => {
   return Object.assign(st, { role, retry, start, save, get, upload, img, DEV });
 })();
 
+/* The Arabic version of the fan app. The pages are written in English; when the fan chooses Arabic, every text on the
+   finished page is replaced from this file before it is shown. Names typed by people are never translated.
+   A text that is missing here simply stays in English. The referee app and the organiser page are always in English. */
+let LANG = (() => { try { return localStorage.ffLang === 'ar' ? 'ar' : 'en'; } catch { return 'en'; } })();
+const isAr = () => LANG === 'ar' && !IS_REF && route !== 'admin';
+const LOCALE = () => isAr() ? 'ar-EG-u-nu-latn' : 'en-GB';
+const AR = {
+  // pages and buttons
+  'Live': 'مباشر', 'Stages': 'الأدوار', 'Schedule': 'المواعيد', 'Teams': 'الفرق', 'Stats': 'الأرقام', 'More': 'المزيد', 'Back': 'رجوع', 'Close': 'إغلاق', 'Done': 'تم', 'See all': 'عرض الكل', 'Next': 'التالي', 'Previous': 'السابق', 'Skip': 'تخطّي',
+  'Settings': 'الإعدادات', 'Sign in': 'تسجيل الدخول', 'Sign out': 'تسجيل الخروج', 'Continue with Google': 'المتابعة بحساب جوجل', 'Privacy policy': 'سياسة الخصوصية', 'FootFit, play the opening': 'FootFit، شغّل المقدمة',
+  // stages
+  'Groups': 'المجموعات', 'Round of 16': 'دور الـ16', 'Quarter-finals': 'ربع النهائي', 'Semi-finals': 'نصف النهائي', 'Final': 'النهائي', 'Group': 'المجموعة',
+  // match
+  'v': 'ضد', 'Full time': 'انتهت', 'Full time, penalties': 'انتهت بركلات الترجيح', 'Walkover': 'انسحاب', 'Up next': 'التالية', 'Next matches': 'المباريات القادمة', 'Latest results': 'آخر النتائج', 'Match details': 'تفاصيل المباراة', 'Clock stopped': 'الوقت متوقف',
+  'No match is being played now': 'مفيش مباراة شغالة دلوقتي', 'Being played now': 'شغالة دلوقتي', 'Not started': 'لسه مابدأتش', 'Match not found.': 'المباراة مش موجودة.', 'Timeline': 'أحداث المباراة', 'Kick-off': 'بداية المباراة', 'Squads': 'التشكيل', 'Unknown player': 'لاعب غير معروف',
+  'Man of the match': 'رجل المباراة', 'Clean sheet': 'شباك نظيفة', 'Penalty shoot-out': 'ركلات الترجيح', 'GOAL!': 'جووول!', 'Goal presented by': 'الهدف برعاية', 'Presented by': 'برعاية',
+  'Goal': 'هدف', 'Own goal': 'هدف عكسي', 'Penalty goal': 'هدف من ضربة جزاء', 'Penalty missed': 'ضربة جزاء ضائعة', 'Warning': 'إنذار', 'Red card, 2 min': 'كارت أحمر، دقيقتين', 'Expelled': 'طرد نهائي',
+  // groups
+  'Qualifying places': 'مراكز التأهل', 'Best 4 third places qualify': 'أفضل 4 توالت يتأهلوا', 'Group matches': 'مباريات المجموعة', 'Best third places': 'أفضل فرق في المركز الثالث', 'Points, then goal difference, then goals scored. The top 4 reach the Round of 16.': 'النقط، وبعدها فارق الأهداف، وبعدها الأهداف المسجلة. أول 4 يوصلوا دور الـ16.',
+  'Moving up': 'طالع', 'Moving down': 'نازل', 'Teams appear here as soon as the group matches finish.': 'الفرق هتظهر هنا أول ما مباريات المجموعات تخلص.',
+  'th:Team': 'الفريق', 'th:P': 'لعب', 'th:W': 'ف', 'th:D': 'ت', 'th:L': 'خ', 'th:GD': 'فارق', 'th:Pts': 'نقط',
+  // teams
+  'No teams registered yet.': 'مفيش فرق مسجلة لسه.', 'Waiting for the draw': 'في انتظار القرعة', 'Team not found': 'الفريق مش موجود', 'Favourite team': 'فريقك المفضل', 'Add to favourites': 'أضف للمفضلة', 'Press a player to add them to your favourites.': 'دوس على أي لاعب عشان تضيفه للمفضلة.', 'Players are not registered yet.': 'اللاعيبة لسه ماتسجلوش.', 'Team matches': 'مباريات الفريق', 'GK': 'حارس', 'mute:C': 'كابتن', 'You': 'إنت',
+  // statistics
+  'Goals': 'الأهداف', 'Assists': 'الأسيست', 'Clean sheets': 'شباك نظيفة', 'Man of match': 'رجل المباراة', 'Fair play': 'اللعب النظيف', 'Top scorer so far': 'الهداف حتى الآن', 'Most assists so far': 'الأكثر أسيست حتى الآن', 'Most clean sheets so far': 'الأكثر شباك نظيفة حتى الآن', 'Most awards so far': 'الأكثر جوايز حتى الآن', 'Shared lead': 'صدارة مشتركة', 'The list starts with the first matches.': 'القايمة هتبدأ مع أول المباريات.', 'Fewest points is best: warning 1, red card 2, expelled 4.': 'الأقل نقط هو الأفضل: الإنذار 1، الكارت الأحمر 2، الطرد النهائي 4.',
+  // TV
+  'Watch on FootFit TV': 'شاهد على FootFit TV', 'Back to score': 'رجوع للنتيجة', 'Trial video': 'فيديو تجريبي', 'Trial video: a real match from another tournament.': 'فيديو تجريبي: مباراة حقيقية من بطولة تانية.', 'Commentary:': 'تعليق:', 'The score is hidden here, so no goal is given away before you see it.': 'النتيجة مش ظاهرة هنا، عشان ماتعرفش الجول قبل ما تشوفه.', 'The next match starts soon.': 'المباراة التالية هتبدأ قريب.', 'Remove from FootFit TV': 'شيلها من FootFit TV', 'Show this match on FootFit TV': 'اعرض المباراة دي على FootFit TV',
+  // votes
+  'Vote: who will win?': 'صوّت: مين هيكسب؟', 'Draw': 'تعادل', 'Your vote': 'تصويتك', 'Change it until kick-off. Percentages show after that.': 'تقدر تغيّره لحد بداية المباراة. النسب هتظهر بعدها.', 'Fans’ votes': 'تصويت الجمهور', 'Your vote was right': 'توقعك صح', 'Your vote was wrong': 'توقعك غلط', 'Voting closed': 'التصويت اتقفل', 'Nobody voted on this match.': 'محدش صوّت على المباراة دي.', 'Voting is closed': 'التصويت اتقفل', 'This match has kicked off. Your vote was not sent.': 'المباراة بدأت، وصوتك ماتبعتش.', 'Right': 'صح', 'Wrong': 'غلط',
+  'Fan votes': 'تصويت الجمهور', 'Vote and win': 'صوّت واكسب', 'Your account': 'حسابك', 'Choose the winner before each match. The fan with the most correct votes wins. One account for each mobile number.': 'اختار الفايز قبل كل مباراة. صاحب أكتر توقعات صح هو اللي يكسب. حساب واحد لكل رقم موبايل.', 'Open for voting': 'مفتوحة للتصويت', 'Most correct votes': 'أكتر توقعات صح', 'The list starts with the first votes.': 'القايمة هتبدأ مع أول الأصوات.',
+  // profile
+  'My profile': 'حسابي', 'My matches': 'مبارياتي', 'Follow your team': 'تابع فريقك', 'Sign in, choose a favourite and see its next match here': 'سجّل دخولك، واختار فريقك، وشوف مباراته الجاية هنا', 'Choose a favourite and see its next match here': 'اختار فريقك المفضل وشوف مباراته الجاية هنا', 'No coming match for your favourites yet.': 'مفيش مباراة جاية لمفضلاتك لسه.',
+  'Sign in to choose your favourite teams and players, see when they play, and vote on matches.': 'سجّل دخولك عشان تختار فرقك ولاعيبتك المفضلين، وتعرف هيلعبوا إمتى، وتصوّت على المباريات.', 'Your favourites, your votes and your matches in one place. One account for each person.': 'مفضلاتك وأصواتك ومبارياتك في مكان واحد. حساب واحد لكل شخص.', 'Your favourites and votes': 'مفضلاتك وأصواتك',
+  'Matches': 'المباريات', 'Favourites': 'المفضلة', 'Votes': 'الأصوات', 'Players': 'اللاعيبة', 'Later': 'بعد كده', 'Results': 'النتائج', 'Waiting': 'في الانتظار', 'Finished': 'خلصت', 'correct': 'صح', 'No correct votes yet': 'مفيش توقعات صح لسه', 'See all fans and the open matches': 'شوف كل المشجعين والمباريات المفتوحة', 'You have not voted yet': 'لسه ماصوّتش', 'Vote now': 'صوّت دلوقتي', 'Open a team and press the star. You can also choose players.': 'افتح أي فريق ودوس على النجمة. وتقدر تختار لاعيبة كمان.', 'Choose from the teams': 'اختار من الفرق', 'Add a team or a player': 'أضف فريق أو لاعب',
+  'Press again: this deletes your votes and favourites': 'دوس تاني: ده هيمسح أصواتك ومفضلاتك',
+  // reminders
+  'Match reminders': 'تذكير بالمباريات', 'Get a notification before your favourites play.': 'يوصلك إشعار قبل ما مفضلاتك تلعب.', 'Off': 'مقفول', '15 min': '15 دقيقة', '30 min': '30 دقيقة', 'One moment…': 'لحظة…', 'This phone is not getting your reminders yet.': 'الموبايل ده لسه مش بيوصله التذكير.', 'Turn on for this phone': 'شغّله على الموبايل ده', 'Send a test notification': 'ابعت إشعار تجربة', 'Choose a favourite team or player, so we know which matches to remind you about.': 'اختار فريق أو لاعب مفضل، عشان نعرف نفكّرك بأنهي مباريات.',
+  'We sent a test notification to this phone.': 'بعتنا إشعار تجربة على الموبايل ده.', 'Wait 20 seconds, then try again.': 'استنى 20 ثانية وجرّب تاني.', 'That did not work. Check your connection and try again.': 'مانفعش. اتأكد من النت وجرّب تاني.', 'Notifications are blocked for FootFit. Allow them in your browser or phone settings, then try again.': 'الإشعارات مقفولة لـ FootFit. اسمح بيها من إعدادات المتصفح أو الموبايل، وجرّب تاني.',
+  'On iPhone, reminders work from the Home Screen app:': 'على الآيفون، التذكير بيشتغل من الأيقونة اللي على الشاشة الرئيسية:', 'Open this page in Safari and press Share.': 'افتح الصفحة دي من Safari ودوس Share.', 'Choose Add to Home Screen.': 'اختار Add to Home Screen.', 'Open FootFit from its new icon, sign in, and come back here.': 'افتح FootFit من الأيقونة الجديدة، وسجّل دخولك، وارجع هنا.', 'This browser cannot show notifications. Open FootFit in Chrome, then come back here.': 'المتصفح ده مش بيعرض إشعارات. افتح FootFit من Chrome وارجع هنا.',
+  // more, gallery, sponsors, about
+  'Gallery': 'الصور', 'Sponsors': 'الرعاة', 'About FootFit': 'عن FootFit', 'The academy': 'الأكاديمية', 'Tournament rules': 'قوانين البطولة', 'Format, cards and conduct': 'النظام والكروت والسلوك', 'Manage tournament': 'إدارة البطولة', 'No albums yet.': 'مفيش ألبومات لسه.', 'Album not found.': 'الألبوم مش موجود.', 'Champions': 'البطل', 'Champions:': 'البطل:', 'Top scorer': 'الهداف', 'Watch the highlights': 'شاهد الملخص', 'Photos will be added soon.': 'الصور هتتضاف قريب.', 'Photo': 'صورة', 'No sponsors yet.': 'مفيش رعاة لسه.', 'Main sponsor': 'الراعي الرئيسي', 'teams': 'فريق', 'matches': 'مباراة', 'Fridays': 'أيام جمعة', 'WhatsApp': 'واتساب',
+  'Ramadan Tournament 2027': 'بطولة رمضان 2027', 'Up Town Cairo, Mokattam': 'أب تاون كايرو، المقطم', 'FootFit is a football academy.': 'FootFit أكاديمية كرة قدم.', 'The Ramadan tournament brings its players together: 24 teams, two courts and one cup, played over the Fridays of the holy month.': 'بطولة رمضان بتجمع لاعيبتها: 24 فريق وملعبين وكاس واحد، على مدار أيام الجمعة في الشهر الكريم.',
+  // notices
+  'Loading the tournament…': 'بنحمّل البطولة…', 'This page is for the organisers only.': 'الصفحة دي للمنظمين بس.', 'Trial version: teams, players, votes and results are not real': 'نسخة تجريبية: الفرق واللاعيبة والأصوات والنتائج مش حقيقية', 'The data is not available. Sign in and open the page again.': 'البيانات مش متاحة. سجّل دخولك وافتح الصفحة تاني.', 'Weak connection. Still trying; what you enter is kept on this phone.': 'النت ضعيف. لسه بنحاول، واللي بتكتبه محفوظ على الموبايل.', 'You are signed out. Sign in again; what you entered is kept on this phone and will be sent.': 'إنت خرجت من حسابك. سجّل دخولك تاني، واللي كتبته محفوظ وهيتبعت.', 'Weak connection. Still trying to load the tournament.': 'النت ضعيف. لسه بنحاول نحمّل البطولة.', 'Not saved. This account is not allowed to make changes.': 'ماتحفظش. الحساب ده مش مسموح له يغيّر.',
+  'Not saved: no connection. Try again.': 'ماتحفظش: مفيش نت. جرّب تاني.', 'Voting is closed: the match has started.': 'التصويت اتقفل: المباراة بدأت.', 'Not saved. Sign in again.': 'ماتحفظش. سجّل دخولك تاني.', 'Google sign-in did not finish. Try again.': 'الدخول بجوجل ماكملش. جرّب تاني.',
+  // rules
+  'Format': 'نظام البطولة', 'On the pitch': 'في الملعب', 'Lateness and conduct': 'التأخير والسلوك',
+  '24 teams in 6 groups of 4. Every team plays 3 group matches.': '24 فريق في 6 مجموعات، كل مجموعة 4 فرق. كل فريق بيلعب 3 مباريات في المجموعة.',
+  'The top two of each group qualify, with the best four third-placed teams.': 'أول فريقين من كل مجموعة يتأهلوا، ومعاهم أفضل 4 فرق في المركز الثالث.',
+  'Two teams level on points: head-to-head result, then goal difference.': 'لو فريقين اتساووا في النقط: نتيجة المواجهة بينهم، وبعدها فارق الأهداف.',
+  'More than two teams level: goal difference, then goals scored.': 'لو أكتر من فريقين اتساووا: فارق الأهداف، وبعدها الأهداف المسجلة.',
+  'Every player must be a FootFit academy member with a valid subscription throughout the tournament, and must not have joined earlier tournaments from outside FootFit.': 'كل لاعب لازم يكون مشترك في أكاديمية FootFit واشتراكه ساري طول البطولة، ومايكونش شارك في بطولات سابقة من بره FootFit.',
+  'No one plays without the official team kit.': 'محدش يلعب من غير طقم الفريق الرسمي.',
+  'If both teams wear the same colour, the referee tosses a coin and the losing side wears bibs.': 'لو الفريقين لابسين نفس اللون، الحكم بيعمل قرعة بعملة، والخسران فيها يلبس صديري.',
+  'Sliding is not allowed. It is punished with an indirect free kick.': 'الزحلقة ممنوعة، وعقوبتها ضربة حرة غير مباشرة.',
+  'Substitutions only when the ball is out of play, and with the referee’s permission.': 'التبديل بس لما الكورة تكون بره اللعب، وبإذن الحكم.',
+  'Set pieces: the wall stands 3 steps away and the kick is taken within 6 seconds.': 'الكرات الثابتة: الحيطة على بعد 3 خطوات، والضربة تتلعب خلال 6 ثواني.',
+  'Red card, for rough play or a match incident: 2 minutes off, then the player may return.': 'الكارت الأحمر، للعب العنيف أو لحادثة في المباراة: خروج دقيقتين، وبعدها اللاعب يقدر يرجع.',
+  'Expelled (red X), for misconduct: out for the rest of the match, but free to play the next ones.': 'الطرد النهائي (علامة X حمرا)، لسوء السلوك: خروج لباقي المباراة، ويقدر يلعب المباريات اللي بعدها.',
+  'A team 10 minutes late has withdrawn and loses 3 : 0.': 'الفريق اللي يتأخر 10 دقايق يعتبر منسحب ويخسر 3 : 0.',
+  'After those 10 minutes a team can play with 4 players. With fewer than 4, a friendly is played and does not count.': 'بعد الـ10 دقايق الفريق يقدر يلعب بـ4 لاعيبة. لو أقل من 4، تتلعب مباراة ودية ومابتتحسبش.',
+  'Fighting: both teams are expelled and banned from FootFit training and tournaments for at least a year.': 'الخناق: الفريقين يتطردوا ويتمنعوا من تمارين وبطولات FootFit سنة على الأقل.',
+  'The organisers may expel any player or team for misconduct or for not meeting the conditions.': 'المنظمين من حقهم يستبعدوا أي لاعب أو فريق لسوء السلوك أو لعدم استيفاء الشروط.',
+};
+const arN = (n, one, two, few, many = one) => +n === 1 ? `${one} واحد` : +n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${n} ${few}` : `${n} ${many}`;
+const nm = s => '\u2068' + arText(s) + '\u2069';   // a name keeps its own direction inside an Arabic sentence
+const ARP = [
+  [/^(\d+:\d\d) (AM|PM)$/, (t, h) => `${t} ${h === 'AM' ? 'ص' : 'م'}`], [/^Court (\d+)$/, n => `ملعب ${n}`], [/^Group ([A-F])$/, g => `المجموعة ${g}`], [/^Match (\d+)$/, n => `مباراة ${n}`], [/^Friday (\d)$/, n => `الجمعة ${n}`],
+  [/^Spot (\w\d) open$/, s => `مكان ${s} فاضي`], [/^Best 3rd \((.+)\)$/, g => `أفضل ثالث (${g})`], [/^Winner Group (\w)$/, g => `أول المجموعة ${g}`], [/^Runner-up Group (\w)$/, g => `ثاني المجموعة ${g}`],
+  [/^Winner of (R16|QF|SF) (\d+)$/, (r, n) => `الفائز من ${{ R16: 'دور الـ16', QF: 'ربع النهائي', SF: 'نصف النهائي' }[r]}، مباراة ${n}`],
+  [/^\((\d+) : (\d+) pens\)$/, (a, b) => `(${a} : ${b} ترجيح)`], [/^Next match: (.+) at (\d+:\d\d [AP]M)$/, (d, t) => `المباراة التالية: ${d} الساعة ${arText(t)}`],
+  [/^(.+) \(C\)$/, n => `${nm(n)} (كابتن)`], [/^(.+) \(P\)$/, n => `${nm(n)} (جزاء)`], [/^(.+) \(OG\)$/, n => `${nm(n)} (هدف عكسي)`], [/^No\. (.+)$/, n => `رقم ${n}`], [/^Assist: (.+)$/, n => `أسيست: ${nm(n)}`],
+  [/^(\d+) goals$/, n => arN(n, 'هدف', 'هدفين', 'أهداف')], [/^(\d+) matches$/, n => `${n} مباراة`], [/^(\d+) votes?$/, n => arN(n, 'صوت', 'صوتين', 'أصوات')], [/^(\d+) favourites?$/, n => `${n} في المفضلة`], [/^(\d+) photos$/, n => arN(n, 'صورة', 'صورتين', 'صور').replace('صورة واحد', 'صورة واحدة')], [/^(\d+) tournaments$/, n => arN(n, 'بطولة', 'بطولتين', 'بطولات').replace('بطولة واحد', 'بطولة واحدة')], [/^(\d+) players level$/, n => `${n} متساويين`],
+  [/^Goals: (\d+)\. Matches finished: (\d+)\.$/, (g, m) => `الأهداف: ${g}. المباريات اللي خلصت: ${m}.`], [/^Dead level: (.+)\. The organisers will draw lots\.$/, l => `تعادل كامل: ${l.split(', ').map(p => p.split(' and ').map(nm).join(' و')).join('، ')}. المنظمين هيعملوا قرعة.`],
+  [/^Awarded 3 : 0\. (.+) withdrew\.$/, n => `اتحسبت 3 : 0. ${nm(n)} انسحب.`], [/^Next on FootFit TV, (.+)$/, t => `التالي على FootFit TV، ${arText(t)}`],
+  [/^Votes sent: (\d+)$/, n => `أصوات اتبعتت: ${n}`], [/^Place (\d+)$/, n => `المركز ${n}`], [/^You are in place (\d+)$/, n => `إنت في المركز ${n}`], [/^Your vote: (.+)$/, n => `تصويتك: ${nm(n)}`], [/^(.+) and (\d+) more$/, (l, n) => `${nm(l)} و${n} كمان`],
+  [/^(@\w[\w.]*)$/, n => '\u2068' + n + '\u2069'], [/^Photo (\d+) of (\d+)$/, (a, b) => `صورة ${a} من ${b}`], [/^Open photo (\d+)$/, n => `افتح صورة ${n}`], [/^Remove (.+) from favourites$/, n => `شيل ${nm(n)} من المفضلة`], [/^Ramadan (\d{4})$/, y => `رمضان ${y}`], [/^(.+) champions$/, n => `بطل ${arText(n)}`], [/^Instagram (@.+)$/, n => `إنستجرام ${nm(n)}`],
+  [/^A match is one half of (\d+) minutes\.$/, n => `المباراة شوط واحد ${n} دقيقة.`], [/^(?:All matches|Matches) are played at (.+)\.$/, v => `المباريات بتتلعب في ${arText(v)}.`], [/^A squad has up to (\d+) players\..+approval\.$/, n => `القايمة لحد ${n} لاعيبة. تغيير اللاعب للإصابة بس، وبموافقة المنظمين.`],
+  [/^(.+) v (.+)$/, (a, b) => `${nm(a)} ضد ${nm(b)}`],
+];
+function arText(s) {
+  if (Object.hasOwn(AR, s)) return AR[s];
+  if (s.includes('·')) return s.split(/(\s*·\s*)/).map(x => /·/.test(x) || !x ? x : arText(x)).join('');
+  for (const [re, f] of ARP) { const m = re.exec(s); if (m) return f(...m.slice(1)); }
+  return s;
+}
+const tr = s => isAr() ? arText(s) : s;
+// Replaces the texts of a finished piece of page. Drawings (team letters, shirt numbers) and avatars are left alone.
+function speak(root) {
+  if (!root || !isAr()) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, n => n.parentElement.closest('svg,.av,.info,[lang=ar]:not(html)') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+  while (w.nextNode()) {
+    const n = w.currentNode, s = n.data.trim(); if (!s) continue;
+    const p = n.parentElement, key = p.tagName === 'TH' ? 'th:' + s : p.className === 'mute' ? 'mute:' + s : s, t = AR[key] || arText(s);
+    if (t !== s) n.data = n.data.replace(s, () => t);
+  }
+  root.querySelectorAll('a[href="privacy.html"]').forEach(e => { e.setAttribute('href', 'privacy-ar.html'); });
+  root.querySelectorAll('[aria-label],[title]').forEach(e => { for (const a of ['aria-label', 'title']) if (e.hasAttribute(a)) e.setAttribute(a, arText(e.getAttribute(a))); });
+}
+const langBtn = () => LANG === 'ar' ? '<button class="lang" data-act="lang" lang="en" aria-label="Switch to English">EN</button>' : '<button class="lang" data-act="lang" lang="ar" aria-label="التحويل للعربية">عربي</button>';
+function setLang(l) {
+  LANG = l;
+  try { localStorage.ffLang = l; } catch {}
+  // The notification worker can't read this browser's storage, so it finds the language in the cache.
+  if (window.caches) caches.open('ff-lang').then(c => c.put('lang', new Response(l))).catch(() => {});
+}
+
 /* Badges, icons, statistics, match page, sponsors, gallery and About. Loaded together with app.js. */
 
 /* ---------- icons ---------- */
@@ -845,7 +960,7 @@ function tvOpen() {
     <div class="scr">${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${at ? `&start=${at}` : ""}${T.S.demo ? `&loop=1&playlist=${id}` : ""}" title="FootFit TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>` : '<video src="intro.mp4" muted loop playsinline autoplay></video><span class="trial">Trial video</span>'}</div>
     <div class="tvi"></div>`;
   // Outside the page itself, so a new goal or card never restarts the video.
-  document.body.append(el); document.documentElement.classList.add('tving');
+  speak(el); document.body.append(el); document.documentElement.classList.add('tving');
   el.querySelector('[data-tvx]').addEventListener('click', () => history.back());
   history.pushState({ tv: 1 }, ''); tvSync(); el.querySelector('[data-tvx]').focus();
 }
@@ -857,7 +972,7 @@ function tvSync() {
   const m = tvNow(), n = tvNext(), side = (x, i) => `<div class="side">${sideArt(x, i, 72)}<span>${esc(sideName(x, i))}</span></div>`, by = esc(tvSet().voice || '');
   const html = (T.S.demo && tvSet().url ? '<p class="mute sm">Trial video: a real match from another tournament.</p>' : '') + (m ? `<div class="tvm">${side(m, 0)}<span class="mute">${esc(matchName(m))}<br>Court ${m.court}</span>${side(m, 1)}</div>${by ? `<p>Commentary: <b>${by}</b></p>` : ''}<p class="mute sm">The score is hidden here, so no goal is given away before you see it.</p>` : '<p>The next match starts soon.</p>')
     + (n ? `<div class="tvn"><span class="mute sm">Next on FootFit TV, ${esc(time12(n.min))}</span><b>${esc(sideName(n, 0))} v ${esc(sideName(n, 1))}</b></div>` : '') + strip();
-  if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+  if (box.dataset.h !== LANG + html) { box.dataset.h = LANG + html; box.innerHTML = html; speak(box); }
 }
 // Shoot-out kicks in order, with the taker's name. They count for nobody's goals or clean sheets.
 function shootout(m) {
@@ -936,7 +1051,7 @@ function pStats() {
 const albums = () => T.S.albums || [];
 function pMore() {
   const cover = albums().flatMap(a => a.photos || [])[0], about = T.S.about || {};
-  return `<button class="door" data-go="gallery" ${cover ? `style="background-image:linear-gradient(90deg,rgba(0,0,0,.85),rgba(0,0,0,.25)),url('${esc(pic(cover))}')"` : ''}><h2>Gallery</h2><span>${albums().length} tournaments</span></button>
+  return `<button class="door" data-go="gallery" ${cover ? `style="background-image:linear-gradient(${isAr() ? 270 : 90}deg,rgba(0,0,0,.85),rgba(0,0,0,.25)),url('${esc(pic(cover))}')"` : ''}><h2>Gallery</h2><span>${albums().length} tournaments</span></button>
   <button class="door" data-go="fans"><h2>Fan votes</h2><span>${fan() ? esc(fan().name) : 'Vote and win'}</span></button>
   <button class="door" data-go="profile"><h2>My profile</h2><span>${favTeams().length || favPlayers().length ? favNames() : 'Your favourites and votes'}</span></button>
   <button class="door" data-go="sponsors"><h2>Sponsors</h2><span class="doors">${sponsors().slice(0, 4).map(spLogo).join('')}</span></button>
@@ -980,7 +1095,7 @@ function intro() {
   document.querySelector('.intro')?.remove();
   const el = document.createElement('div');
   el.className = 'intro';
-  el.innerHTML = `<img src="intro-end.jpg" alt=""><video muted playsinline preload="auto" aria-hidden="true"></video><div class="over"><div class="ttl"><p>RAMADAN <b>2027</b></p><p>TOURNAMENT</p></div><div class="sps"></div></div><button type="button">Skip</button>`;
+  el.innerHTML = `<img src="intro-end.jpg" alt=""><video muted playsinline preload="auto" aria-hidden="true"></video><div class="over"><div class="ttl">${isAr() ? '<p>بطولة رمضان</p><p><b>2027</b></p>' : '<p>RAMADAN <b>2027</b></p><p>TOURNAMENT</p>'}</div><div class="sps"></div></div><button type="button">Skip</button>`;
   const v = el.querySelector('video'), end = () => { el.classList.add('out'); setTimeout(() => el.remove(), 320); };
   const last = () => {
     if (el.classList.contains('last')) return;
@@ -1003,7 +1118,7 @@ function intro() {
   v.addEventListener('timeupdate', () => { if (v.currentTime >= 5.15) last(); });
   v.addEventListener('ended', last);
   el.addEventListener('click', end);
-  document.body.append(el);
+  speak(el); document.body.append(el);
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return still();
   v.src = 'intro.mp4';
   v.play().catch(e => { if (el.isConnected) e.name === 'NotAllowedError' ? still() : whole(); });
@@ -1033,7 +1148,7 @@ function myNext() {
   });
   return Object.values(by).sort((a, b) => (b.m.state === 'live') - (a.m.state === 'live') || byOrder(a.m, b.m));
 }
-const shortDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const shortDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString(LOCALE(), { ...(isAr() ? {} : { weekday: 'short' }), day: 'numeric', month: 'short', timeZone: 'UTC' });
 const nextRow = ({ m, who = [], note = '' }) => {
   const on = m.state === 'live', nm = i => { const t = sideTeam(m, i); return `${esc(sideName(m, i))}${t && isFav('t', t.id) ? ' ' + star(true, 13) : ''}`; };
   return `<button class="nx ${on ? 'on' : ''}" data-act="match" data-id="${m.id}"><span class="w">${on ? `<b>${m.score.join(' : ')}</b><small>Live <span class="num" data-clock="${m.id}"></span></small>` : m.state === 'done' ? `<b>${m.score.join(' : ')}</b><small>${esc(shortDate(m.date))}</small>` : `<b>${esc(time12(m.min))}</b><small>${esc(shortDate(m.date))}</small>`}</span><span class="sp"><b>${nm(0)} <i>v</i> ${nm(1)}</b><small>${esc(matchName(m))} · Court ${m.court}${who.length ? ` · ${star(true, 12)} ${esc(who.join(', '))}` : ''}</small>${note}</span></button>`;
@@ -1139,7 +1254,7 @@ function pProfile() {
 const fan = () => { if (SB) return Cloud.me; try { return JSON.parse(localStorage.ffFan); } catch { return null; } };
 const setFan = f => { if (SB) { Cloud.me = f; if (f) Cloud.saveFan(f).catch(cloudFail); return; } try { f ? localStorage.ffFan = JSON.stringify(f) : localStorage.removeItem('ffFan'); } catch {} };
 // The change shows at once; if the server refuses it, the page goes back to what the server has.
-function warnTop(text) { render(); const w = document.createElement('div'); w.className = 'warn'; w.setAttribute('role', 'alert'); w.textContent = text; $('main')?.prepend(w); }
+function warnTop(text) { render(); const w = document.createElement('div'); w.className = 'warn'; w.setAttribute('role', 'alert'); w.textContent = tr(text); $('main')?.prepend(w); }
 function cloudFail(e) {
   Cloud.start().catch(() => {}).then(() => { warnTop(e.code === 'unavailable' ? 'Not saved: no connection. Try again.' : /closed/.test(e.message) ? 'Voting is closed: the match has started.' : 'Not saved. Sign in again.'); });
 }
@@ -1293,7 +1408,7 @@ const kitRows = m => [0, 1].map(i => `<div class="kr"><b>${esc(sideName(m, i))}<
   + (kitOf(m, 0) && kitOf(m, 0) === kitOf(m, 1) ? `<p class="same">Both teams are in ${esc(KITS[kitOf(m, 0)][2].toLowerCase())}. Ask one team to change.</p>` : '');
 const clockText = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const time12 = min => { const m = min % 1440, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
-const dateText = d => /^\d{4}-\d\d-\d\d$/.test(d) ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
+const dateText = d => /^\d{4}-\d\d-\d\d$/.test(d) ? new Date(d + 'T12:00:00Z').toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
 function refName(ref, m) {
   if (/^[A-F][1-4]$/.test(ref)) return `Spot ${ref} open`;
   if (ref === '3') return `Best 3rd (${m.from.split('').join('/')})`;
@@ -1556,17 +1671,19 @@ const typing = () => { const a = document.activeElement; return a && a.matches('
 
 function render() {
   T = FF.build(Store.data.set, Store.data.matches);
+  document.documentElement.lang = isAr() ? 'ar' : 'en'; document.documentElement.dir = isAr() ? 'rtl' : 'ltr';
   if (typing()) return;   // never redraw under someone filling in a field
   const focus = document.activeElement?.id, open = [...document.querySelectorAll('details[open]')].map(d => d.dataset.k), sc = $('.sheet')?.scrollTop;
   const solo = route === 'referee' || route === 'admin', stage = STNAME[route] ? 'groups' : ['gallery', 'album', 'sponsors', 'about', 'fans', 'profile'].includes(route) ? 'more' : route === 'match' ? (T.byId[param]?.state === 'live' ? 'live' : 'schedule') : route;
   const loading = ['loading', 'slow'].includes(Store.status) && !Object.keys(Store.data.teams).length;
   const page = loading ? '<div class="empty">Loading the tournament…</div>' : route === 'admin' && SB && !Store.canEdit ? pLogin() : route === 'admin' && Store.canEdit === false ? '<div class="empty">This page is for the organisers only.</div>' : PAGES[route]();
   const notes = (WARN[Store.status] ? `<div class="warn" role="status">${WARN[Store.status]}</div>` : '') + (T.S.demo ? `<div class="demo">${IS_REF && !SB ? 'Trial version: not connected to the Live page yet' : 'Trial version: teams, players, votes and results are not real'}</div>` : '');
-  const bar = `<header class="top"><div class="wrap"><button class="brand" data-act="intro" aria-label="FootFit, play the opening"><img src="${MARK}" alt=""><img class="word" src="${WORD}" alt="FootFit"></button><span class="t sp">${esc(T.S.name)}</span><button class="info" data-go="profile" aria-label="${fan() ? 'My profile' : 'Sign in'}">${fan() ? esc(autoLetters(fan().name)) : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>'}</button></div></header>`;
+  const bar = `<header class="top"><div class="wrap"><button class="brand" data-act="intro" aria-label="FootFit, play the opening"><img src="${MARK}" alt=""><img class="word" src="${WORD}" alt="FootFit"></button><span class="t sp">${esc(T.S.name)}</span>${route === 'admin' ? '' : langBtn()}<button class="info" data-go="profile" aria-label="${fan() ? 'My profile' : 'Sign in'}">${fan() ? esc(autoLetters(fan().name)) : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>'}</button></div></header>`;
   const nav = `<nav class="nav"><div class="wrap">${NAV.map(([k, n]) => `<button class="${stage === k ? 'on' : ''}" data-go="${k}" ${stage === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${n}${k === 'live' && T.matches.some(m => m.state === 'live') ? '<i class="dot"></i>' : ''}</button>`).join('')}</div></nav>`;
   $('#app').innerHTML = route === 'referee' ? notes + page : `${bar}${notes}<main class="wrap">${page}</main>${solo ? '' : nav}`;
   open.forEach(k => { const d = document.querySelector(`details[data-k="${k}"]`); if (d) d.open = true; });
   $('#over').innerHTML = sheet ? `<div class="veil" data-act="veil"><div class="sheet" role="dialog" aria-modal="true">${SHEETS[sheet.t](sheet.a)}</div></div>` : '';
+  speak($('#app')); speak($('#over'));
   if (sc && $('.sheet')) $('.sheet').scrollTop = sc;
   if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   goalCheck();
@@ -1585,7 +1702,7 @@ function goalCheck() {
     g.className = 'goal';
     g.innerHTML = `<h1>GOAL!</h1>${sideArt(m, i, 180)}<h2>${esc(sideName(m, i))}</h2>${player(e.p) ? `<p style="font-weight:700">${esc(evName(e))}</p>` : ''}${sponsors().length ? `<p class="gby"><span>Goal presented by</span>${spLogo(spNow())}</p>` : ''}`;
     document.querySelectorAll('.goal').forEach(x => x.remove());
-    document.body.append(g);
+    speak(g); document.body.append(g);
     setTimeout(() => g.remove(), 3000);
   });
   lastScores = now;
@@ -1631,6 +1748,7 @@ const setPlayer = (t, id, f) => {
 const show = s => { sheet = s; render(); };
 
 const ACT = {
+  lang: () => { document.activeElement?.blur(); setLang(LANG === 'ar' ? 'en' : 'ar'); render(); },
   match: b => go('match-' + b.id), back: () => go(trail.pop() || HOME, true), stat: b => { statTab = b.id; render(); }, photo: b => show({ t: 'photo', a: +b.id }), team: b => show({ t: 'team', a: b.id }), rules: () => show({ t: 'rules' }),
   close: () => { wantVote = wantFav = null; document.activeElement?.blur(); show(null); },
   night: b => { night = +b.id; render(); },
