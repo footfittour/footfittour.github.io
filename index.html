@@ -557,10 +557,10 @@ const Cloud = SB && (() => {
   }
   async function loadFan() {
     if (!C.isFan()) { C.me = null; return; }
-    const [[p], votes] = await Promise.all([api('/rest/v1/profiles?select=name,teams,players,reminder'), api('/rest/v1/votes?select=match_id,pick')]);
-    C.me = p ? { name: p.name, t: p.teams, p: p.players, rem: p.reminder, v: Object.fromEntries(votes.map(x => [x.match_id, x.pick])) } : null;
+    const [[p], votes] = await Promise.all([api('/rest/v1/profiles?select=name,phone,teams,players,reminder'), api('/rest/v1/votes?select=match_id,pick')]);
+    C.me = p ? { name: p.name, ph: p.phone, t: p.teams, p: p.players, rem: p.reminder, v: Object.fromEntries(votes.map(x => [x.match_id, x.pick])) } : null;
   }
-  C.saveFan = f => api('/rest/v1/profiles?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: C.user.id, name: f.name, teams: f.t || [], players: f.p || [], reminder: f.rem || 0 } });
+  C.saveFan = f => api('/rest/v1/profiles?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: C.user.id, name: f.name, phone: f.ph, teams: f.t || [], players: f.p || [], reminder: f.rem || 0 } });
   C.vote = (id, v) => api('/rest/v1/rpc/cast_vote', { method: 'POST', body: { p_match: id, p_pick: v } });
   C.loadVotes = async () => {
     const [n, fans] = await Promise.all([send('/rest/v1/rpc/vote_counts'), api('/rest/v1/rpc/fan_table')]), by = {};
@@ -1097,12 +1097,25 @@ function castVote(id, v) {
   }
   f.v[id] = v; setFan(f); render();
 }
+// An Egyptian mobile in any common way of writing it, as 01xxxxxxxxx; empty when it is not one.
+function mobile(v) {
+  const d = v.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[^0-9]/g, "").replace(/^(00)?20(?=1)/, "0");
+  return /^01[0125][0-9]{8}$/.test(d) ? d : "";
+}
 function fanSignIn() {
-  const el = document.getElementById('fanname'), name = el.value.trim().replace(/\s+/g, ' ');
-  if (name.split(' ').length < 2 || name.length < 5) { document.getElementById('fanerr').textContent = 'Write your first and last name'; return el.focus(); }
-  el.blur();
-  if (SB) { const f = { name, v: {}, t: [], p: [] }; return Cloud.saveFan(f).then(() => { Cloud.me = f; fanWants(); Store.refresh(); }, e => { document.getElementById('fanerr').textContent = e.code === 'unavailable' ? 'No connection. Try again.' : 'This name was not accepted. Write your first and last name.'; }); }
-  setFan({ name, v: {} }); fanWants();
+  const el = document.getElementById("fanname"), tel = document.getElementById("fanphone"), err = document.getElementById("fanerr");
+  const name = el.value.trim().replace(/\s+/g, " "), ph = mobile(tel.value), bad = (x, text) => { err.textContent = text; x.focus(); };
+  if (name.split(" ").length < 2 || name.length < 5) return bad(el, "Write your real first and last name");
+  if (!ph) return bad(tel, "Write your 11-digit mobile number, such as 010 1234 5678");
+  err.textContent = ""; document.activeElement?.blur();
+  if (SB) {
+    const f = { name, ph, v: {}, t: [], p: [] };
+    return Cloud.saveFan(f).then(() => { Cloud.me = f; fanWants(); Store.refresh(); }, e => {
+      if (e.status === 409) return bad(tel, "This number already has an account. Sign in with that account, or write your own number.");
+      err.textContent = e.code === "unavailable" ? "No connection. Try again." : "Not accepted. Check your name and number.";
+    });
+  }
+  setFan({ name, ph, v: {} }); fanWants();
 }
 // After signing in: finish the vote or the favourite that asked for the account.
 function fanWants() {
@@ -1113,8 +1126,8 @@ function fanWants() {
 }
 const GOOGLE = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>';
 function sheetSignin(a) {
-  return `<div class="row"><h2 class="sp">${a ? 'Your name' : 'Sign in'}</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>` + (a
-    ? `<p class="mute">Write your real first and last name. The prize goes to this name.</p><label class="f" for="fanname">Full name<input id="fanname" maxlength="40" autocomplete="name"></label><p id="fanerr" class="bad" role="alert"></p><button class="btn y w" data-act="fanok">Continue</button>`
+  return `<div class="row"><h2 class="sp">${a ? 'Your details' : 'Sign in'}</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>` + (a
+    ? `<p class="mute">If you win, the prize goes to this name and number only, so write your real ones. You can’t change them later.</p><label class="f" for="fanname">Full name<input id="fanname" maxlength="40" autocomplete="name"></label><label class="f" for="fanphone">Mobile number<input id="fanphone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="01x xxxx xxxx"></label><p class="mute sm"><b>One account for each number.</b> Repeated numbers are removed and can’t win. Only the organisers see your number.</p><p id="fanerr" class="bad" role="alert"></p><button class="btn y w" data-act="fanok">Continue</button>`
     : `<p class="mute">Your favourites, your votes and your matches in one place. One account for each person.</p><button class="btn w goog" data-act="google">${GOOGLE}Continue with Google</button>${SB ? '' : '<p class="mute sm">Trial version: Google does not open yet, and your account stays on this phone.</p>'}`);
 }
 function fanTable() {
@@ -1128,7 +1141,7 @@ function fanTable() {
 }
 function pFans() {
   const f = fan(), rows = fanTable(), me = rows.find(x => x.me) || { r: 0 }, next = T.matches.filter(m => canVote(m)).sort(byOrder).slice(0, 4);
-  return backRow('Fan votes') + (f ? `<section class="boot"><div class="sp"><p style="font-weight:600">${me.r ? `Place ${me.k}` : 'Your account'}</p><h2>${esc(f.name)}</h2><p class="mute">Votes sent: ${Object.keys(f.v).length}</p></div><span class="g">${me.r}</span></section>` : `<section class="panel"><h2>Vote and win</h2><p class="mute">Choose the winner before each match. The fan with the most correct votes wins.</p><button class="btn y w" data-act="signin">Sign in</button></section>`)
+  return backRow('Fan votes') + (f ? `<section class="boot"><div class="sp"><p style="font-weight:600">${me.r ? `Place ${me.k}` : 'Your account'}</p><h2>${esc(f.name)}</h2><p class="mute">Votes sent: ${Object.keys(f.v).length}</p></div><span class="g">${me.r}</span></section>` : `<section class="panel"><h2>Vote and win</h2><p class="mute">Choose the winner before each match. The fan with the most correct votes wins. One account for each mobile number.</p><button class="btn y w" data-act="signin">Sign in</button></section>`)
     + (next.length ? heads('Open for voting') + `<div class="grid">${next.map(withVote).join('')}</div>` : '')
     + heads('Most correct votes') + `<div class="rank">${rows.map(x => `<div class="row ${x.me ? 'mine' : ''}"><span class="pos ${x.k === 1 ? 'q' : ''}">${x.k}</span><b class="sp">${esc(x.n)}${x.me ? ' <span class="mute">You</span>' : ''}</b><span class="g">${x.r}</span></div>`).join('') || '<div class="empty">The list starts with the first votes.</div>'}</div>`
     ;
@@ -1443,7 +1456,7 @@ const WARN = {
   signedout: 'You are signed out. Sign in again; what you entered is kept on this phone and will be sent.',
   slow: 'Weak connection. Still trying to load the tournament.', refused: 'Not saved. This account is not allowed to make changes.',
 };
-const typing = () => { const a = document.activeElement; return a && a.matches('input:not([type=file]),select,textarea') && (route === 'admin' || a.id === 'motm' || a.id === 'fanname' || a.closest('.login')); };
+const typing = () => { const a = document.activeElement; return a && a.matches('input:not([type=file]),select,textarea') && (route === 'admin' || a.id === 'motm' || a.id === 'fanname' || a.id === 'fanphone' || a.closest('.login')); };
 
 function render() {
   T = FF.build(Store.data.set, Store.data.matches);
@@ -1635,9 +1648,10 @@ const boot = d => {
   trail = d.trail || [];
   const h = location.hash.slice(1), [, n, p] = /^([a-z0-9]+)(?:-(.+))?$/.exec(h) || [];
   if (PAGES[n]) { route = n; param = p || ''; } else if (PAGES[d.route]) { route = d.route; param = d.param || ''; }
+  const back = SB && /[?&](code|error)=/.test(location.search);   // back from Google: straight to the page, no opening
   Store.onGoogle = fanBack;
   render(); Store.start(later);
-  if (!d.route) intro();
+  if (!d.route && !back) intro();
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 
