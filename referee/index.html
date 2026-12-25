@@ -297,6 +297,9 @@ a.btn{text-decoration:none;color:inherit} a.btn.y{color:#000}
 .tvi{display:grid;gap:14px;width:100%;max-width:760px;margin:0 auto;padding:18px 16px;text-align:center} .tvm{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;font-size:14px} .tvm .side{display:grid;justify-items:center;gap:8px;font-weight:700;font-size:16px;line-height:1.2} .tvn{display:grid;gap:4px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
 @media(orientation:landscape) and (max-height:520px){.scr{max-width:none;width:auto;height:100vh;height:100dvh} .tvh{position:absolute;right:0;top:0;z-index:2} .tvh img,.tvh b{display:none} .tvh button{background:rgba(0,0,0,.6)}}
 
+.ar{display:contents} .ar h2,.ar .btn,.ar input,.ar p,.ar label{font-family:"Segoe UI","Geeza Pro","Noto Sans Arabic",Tahoma,sans-serif;letter-spacing:0} .ar p{line-height:1.7} .ar #fanphone{text-align:right}
+.note{font-size:14px;line-height:1.7;color:var(--ink)}
+
 </style>
 </head>
 <body>
@@ -557,11 +560,12 @@ const Cloud = SB && (() => {
   }
   async function loadFan() {
     if (!C.isFan()) { C.me = null; return; }
-    const [[p], votes] = await Promise.all([api('/rest/v1/profiles?select=name,teams,players,reminder'), api('/rest/v1/votes?select=match_id,pick')]);
-    C.me = p ? { name: p.name, t: p.teams, p: p.players, rem: p.reminder, v: Object.fromEntries(votes.map(x => [x.match_id, x.pick])) } : null;
+    const [[p], votes] = await Promise.all([api('/rest/v1/profiles?select=name,phone,teams,players,reminder'), api('/rest/v1/votes?select=match_id,pick')]);
+    C.me = p ? { name: p.name, ph: p.phone, t: p.teams, p: p.players, rem: p.reminder, v: Object.fromEntries(votes.map(x => [x.match_id, x.pick])) } : null;
   }
-  C.saveFan = f => api('/rest/v1/profiles?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: C.user.id, name: f.name, teams: f.t || [], players: f.p || [], reminder: f.rem || 0 } });
+  C.saveFan = f => api('/rest/v1/profiles?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: C.user.id, name: f.name, phone: f.ph, teams: f.t || [], players: f.p || [], reminder: f.rem || 0 } });
   C.vote = (id, v) => api('/rest/v1/rpc/cast_vote', { method: 'POST', body: { p_match: id, p_pick: v } });
+  C.tv = (add, remove) => api('/rest/v1/rpc/set_tv', { method: 'POST', body: { p_add: add, p_remove: remove } });
   C.loadVotes = async () => {
     const [n, fans] = await Promise.all([send('/rest/v1/rpc/vote_counts'), api('/rest/v1/rpc/fan_table')]), by = {};
     n.forEach(x => { (by[x.match_id] = by[x.match_id] || [0, 0, 0])[x.pick] = +x.n; });
@@ -789,21 +793,38 @@ const evList = (m, edit) => (m.d.ev || []).map((e, i) => {
    A viewer is either on the score or inside the video, never both: the video runs late, so the score would give the goals away. */
 const tvSet = () => T.S.tv || {};
 const tvOn = () => tvSet().on || (T.S.demo ? Object.fromEntries(T.matches.filter(m => m.court === 1).map(m => [m.id, 1])) : {});
-const isTv = m => !IS_REF && !!tvOn()[m.id];
+const isTv = m => !!tvOn()[m.id];
+// Two courts play at once and there is one camera: choosing a match takes TV away from the other one at that time.
+const tvClash = m => T.matches.filter(x => x !== m && x.state !== "done" && isTv(x) && ((x.night === m.night && x.min === m.min) || (x.state === "live" && m.state === "live")));
+let tvBusy = "", tvErr = "";
+async function tvPick(id) {
+  const m = T.byId[id], off = isTv(m); if (tvBusy) return;
+  const remove = off ? [id] : tvClash(m).map(x => x.id), add = [...(tvSet().on ? [] : Object.keys(tvOn())), ...(off ? [] : [id])].filter(x => !remove.includes(x));
+  tvErr = "";
+  if (!SB) return saveSet(s => { const on = { ...tvOn() }; remove.forEach(x => { delete on[x]; }); add.forEach(x => { on[x] = 1; }); s.tv = { ...(s.tv || {}), on }; });
+  tvBusy = id; render();
+  try { await Cloud.tv(add, remove); await Store.refresh(); if (isTv(T.byId[id]) === off) await Store.refresh(); }
+  catch (e) { tvErr = e.code === "unavailable" ? "Not saved: no connection. Try again." : "Not saved. Sign in again."; }
+  tvBusy = ""; render();
+}
+function tvChoose(m) {
+  const on = isTv(m), other = on ? null : tvClash(m)[0];
+  return `<section class="panel"><div class="row"><b class="sp">FootFit TV</b>${on ? "<span class=\"tvt\">TV</span>" : ""}</div><p class="mute sm">${on ? "Fans see this match as the one on TV." : other ? `On TV at this time: ${esc(sideName(other, 0))} v ${esc(sideName(other, 1))}. Choosing this match replaces it.` : "No match is on TV at this time."}</p><button class="btn w ${on ? "o" : "y"}" data-act="tvpick" data-id="${m.id}" aria-pressed="${on}" ${tvBusy ? "disabled" : ""}>${tvBusy === m.id ? "Saving" : on ? "Remove from FootFit TV" : "Show this match on FootFit TV"}</button>${tvErr ? `<p class="bad" role="alert">${tvErr}</p>` : ""}</section>`;
+}
 const tvNow = () => T.matches.find(m => m.state === 'live' && isTv(m)), tvNext = () => T.matches.filter(m => m.state === 'next' && isTv(m)).sort(byOrder)[0];
 const tvReady = () => !!httpsUrl(tvSet().url) || !!T.S.demo;
 const TVI = '<svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.500v13l11-6.500Z" fill="currentColor"/></svg>';
 const tvBtn = m => m === tvNow() && tvReady() ? `<button class="watch" data-act="tv">${TVI}Watch on FootFit TV</button>` : '';
 const tvTag = m => m.state !== 'done' && isTv(m) ? '<span class="tvt">TV</span>' : '';
 function tvOpen() {
-  const url = httpsUrl(tvSet().url), id = (/(?:youtu\.be\/|[?&]v=|\/live\/|\/embed\/)([\w-]{11})/.exec(url) || [])[1];
+  const url = httpsUrl(tvSet().url), id = (/(?:youtu\.be\/|[?&]v=|\/live\/|\/embed\/)([\w-]{11})/.exec(url) || [])[1], at = +(/[?&](?:t|start)=(\d+)/.exec(url) || [])[1] || 0;
   if (url && (!id || window.claude)) return void window.open(url, '_blank', 'noopener');   // a page inside Claude can't show YouTube
   if (document.querySelector('.tv')) return;
   document.querySelectorAll('.goal').forEach(x => x.remove());
   const el = document.createElement('div');
   el.className = 'tv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'FootFit TV');
   el.innerHTML = `<div class="tvh"><img src="${MARK}" alt=""><b>FootFit <i>TV</i></b><span class="sp"></span><button data-tvx>Back to score</button></div>
-    <div class="scr">${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0" title="FootFit TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>` : '<video src="intro.mp4" muted loop playsinline autoplay></video><span class="trial">Trial video</span>'}</div>
+    <div class="scr">${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${at ? `&start=${at}` : ""}" title="FootFit TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>` : '<video src="intro.mp4" muted loop playsinline autoplay></video><span class="trial">Trial video</span>'}</div>
     <div class="tvi"></div>`;
   // Outside the page itself, so a new goal or card never restarts the video.
   document.body.append(el); document.documentElement.classList.add('tving');
@@ -816,7 +837,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelec
 function tvSync() {
   const box = document.querySelector('.tvi'); if (!box) return;
   const m = tvNow(), n = tvNext(), side = (x, i) => `<div class="side">${sideArt(x, i, 72)}<span>${esc(sideName(x, i))}</span></div>`, by = esc(tvSet().voice || '');
-  const html = (m ? `<div class="tvm">${side(m, 0)}<span class="mute">${esc(matchName(m))}<br>Court ${m.court}</span>${side(m, 1)}</div>${by ? `<p>Commentary: <b>${by}</b></p>` : ''}<p class="mute sm">The score is hidden here, so no goal is given away before you see it.</p>` : '<p>The next match starts soon.</p>')
+  const html = (T.S.demo && tvSet().url ? '<p class="mute sm">Trial video: a real match from another tournament.</p>' : '') + (m ? `<div class="tvm">${side(m, 0)}<span class="mute">${esc(matchName(m))}<br>Court ${m.court}</span>${side(m, 1)}</div>${by ? `<p>Commentary: <b>${by}</b></p>` : ''}<p class="mute sm">The score is hidden here, so no goal is given away before you see it.</p>` : '<p>The next match starts soon.</p>')
     + (n ? `<div class="tvn"><span class="mute sm">Next on FootFit TV, ${esc(time12(n.min))}</span><b>${esc(sideName(n, 0))} v ${esc(sideName(n, 1))}</b></div>` : '') + strip();
   if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
 }
@@ -1097,12 +1118,25 @@ function castVote(id, v) {
   }
   f.v[id] = v; setFan(f); render();
 }
+// An Egyptian mobile in any common way of writing it, as 01xxxxxxxxx; empty when it is not one.
+function mobile(v) {
+  const d = v.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[^0-9]/g, "").replace(/^(00)?20(?=1)/, "0");
+  return /^01[0125][0-9]{8}$/.test(d) ? d : "";
+}
 function fanSignIn() {
-  const el = document.getElementById('fanname'), name = el.value.trim().replace(/\s+/g, ' ');
-  if (name.split(' ').length < 2 || name.length < 5) { document.getElementById('fanerr').textContent = 'Write your first and last name'; return el.focus(); }
-  el.blur();
-  if (SB) { const f = { name, v: {}, t: [], p: [] }; return Cloud.saveFan(f).then(() => { Cloud.me = f; fanWants(); Store.refresh(); }, e => { document.getElementById('fanerr').textContent = e.code === 'unavailable' ? 'No connection. Try again.' : 'This name was not accepted. Write your first and last name.'; }); }
-  setFan({ name, v: {} }); fanWants();
+  const el = document.getElementById("fanname"), tel = document.getElementById("fanphone"), err = document.getElementById("fanerr");
+  const name = el.value.trim().replace(/\s+/g, " "), ph = mobile(tel.value), bad = (x, text) => { err.textContent = text; x.focus(); };
+  if (name.split(" ").length < 2 || name.length < 5) return bad(el, "اكتب اسمك الحقيقي: الاسم الأول واسم العيلة");
+  if (!ph) return bad(tel, "اكتب رقم موبايل صحيح من 11 رقم");
+  err.textContent = ""; document.activeElement?.blur();
+  if (SB) {
+    const f = { name, ph, v: {}, t: [], p: [] };
+    return Cloud.saveFan(f).then(() => { Cloud.me = f; fanWants(); Store.refresh(); }, e => {
+      if (e.status === 409) return bad(tel, "الرقم ده متسجّل بحساب تاني. ادخل بالحساب ده، أو اكتب رقمك إنت.");
+      err.textContent = e.code === "unavailable" ? "مفيش نت. جرّب تاني." : "البيانات ماتقبلتش. راجع الاسم والرقم.";
+    });
+  }
+  setFan({ name, ph, v: {} }); fanWants();
 }
 // After signing in: finish the vote or the favourite that asked for the account.
 function fanWants() {
@@ -1112,10 +1146,10 @@ function fanWants() {
   if (w) castVote(w.id, w.v); else if (x) { sheet = x.back || null; toggleFav(x.k, x.id); } else render();
 }
 const GOOGLE = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>';
+// Only the step with the name and the number is in Arabic, so every fan understands the prize rule.
 function sheetSignin(a) {
-  return `<div class="row"><h2 class="sp">${a ? 'Your name' : 'Sign in'}</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>` + (a
-    ? `<p class="mute">Write your real first and last name. The prize goes to this name.</p><label class="f" for="fanname">Full name<input id="fanname" maxlength="40" autocomplete="name"></label><p id="fanerr" class="bad" role="alert"></p><button class="btn y w" data-act="fanok">Continue</button>`
-    : `<p class="mute">Your favourites, your votes and your matches in one place. One account for each person.</p><button class="btn w goog" data-act="google">${GOOGLE}Continue with Google</button>${SB ? '' : '<p class="mute sm">Trial version: Google does not open yet, and your account stays on this phone.</p>'}`);
+  if (!a) return `<div class="row"><h2 class="sp">Sign in</h2><button class="x" data-act="close" aria-label="Close">✕</button></div><p class="mute">Your favourites, your votes and your matches in one place. One account for each person.</p><button class="btn w goog" data-act="google">${GOOGLE}Continue with Google</button>${SB ? "" : `<p class="mute sm">Trial version: Google does not open yet, and your account stays on this phone.</p>`}`;
+  return `<div class="ar" dir="rtl" lang="ar"><div class="row"><h2 class="sp">بياناتك</h2><button class="x" data-act="close" aria-label="إغلاق">✕</button></div><p class="mute">اكتب اسمك الحقيقي ورقم موبايلك، بالعربي أو بالإنجليزي. لو كسبت، الجايزة هتتسلّم للاسم والرقم دول بس، ومش هتقدر تغيّرهم بعدين.</p><label class="f" for="fanname">الاسم بالكامل<input id="fanname" maxlength="40" autocomplete="name" dir="auto"></label><label class="f" for="fanphone">رقم الموبايل<input id="fanphone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" dir="ltr" placeholder="01x xxxx xxxx"></label><p class="note"><b>كل رقم له حساب واحد بس.</b> أي رقم متكرر هيتشال ومش هيدخل على الجوايز. رقمك بيشوفه المنظمين بس.</p><p id="fanerr" class="bad" role="alert"></p><button class="btn y w" data-act="fanok">تأكيد</button></div>`;
 }
 function fanTable() {
   if (SB) return Cloud.fans.length || !fan() ? Cloud.fans : [{ n: fan().name, r: 0, k: 1, me: 1 }];
@@ -1128,7 +1162,7 @@ function fanTable() {
 }
 function pFans() {
   const f = fan(), rows = fanTable(), me = rows.find(x => x.me) || { r: 0 }, next = T.matches.filter(m => canVote(m)).sort(byOrder).slice(0, 4);
-  return backRow('Fan votes') + (f ? `<section class="boot"><div class="sp"><p style="font-weight:600">${me.r ? `Place ${me.k}` : 'Your account'}</p><h2>${esc(f.name)}</h2><p class="mute">Votes sent: ${Object.keys(f.v).length}</p></div><span class="g">${me.r}</span></section>` : `<section class="panel"><h2>Vote and win</h2><p class="mute">Choose the winner before each match. The fan with the most correct votes wins.</p><button class="btn y w" data-act="signin">Sign in</button></section>`)
+  return backRow('Fan votes') + (f ? `<section class="boot"><div class="sp"><p style="font-weight:600">${me.r ? `Place ${me.k}` : 'Your account'}</p><h2>${esc(f.name)}</h2><p class="mute">Votes sent: ${Object.keys(f.v).length}</p></div><span class="g">${me.r}</span></section>` : `<section class="panel"><h2>Vote and win</h2><p class="mute">Choose the winner before each match. The fan with the most correct votes wins. One account for each mobile number.</p><button class="btn y w" data-act="signin">Sign in</button></section>`)
     + (next.length ? heads('Open for voting') + `<div class="grid">${next.map(withVote).join('')}</div>` : '')
     + heads('Most correct votes') + `<div class="rank">${rows.map(x => `<div class="row ${x.me ? 'mine' : ''}"><span class="pos ${x.k === 1 ? 'q' : ''}">${x.k}</span><b class="sp">${esc(x.n)}${x.me ? ' <span class="mute">You</span>' : ''}</b><span class="g">${x.r}</span></div>`).join('') || '<div class="empty">The list starts with the first votes.</div>'}</div>`
     ;
@@ -1375,7 +1409,7 @@ function pReferee() {
   const m = T.byId[refId], d = m.d;
   const head = `<div class="row"><button class="btn o" data-act="refback">Matches</button><span class="sp mute sm">${esc(matchName(m))} · Court ${m.court}</span>${d ? saveNote() : ''}</div>`;
   const score = versus(m, 48);
-  if (!d) return `<div class="ref">${head}<div class="board">${score}</div><h2>What are they wearing?</h2>${kitRows(m)}<button class="gbtn y" data-act="kick" ${kits[0] && kits[1] ? '' : 'disabled'}>Kick off<small>${kits[0] && kits[1] ? `${T.S.matchMin} minutes, one half` : 'Choose both shirt colours first'}</small></button><button class="btn o w" data-act="sheet" data-k="wo">A team did not show up (walkover)</button></div>`;
+  if (!d) return `<div class="ref">${head}<div class="board">${score}</div><h2>What are they wearing?</h2>${kitRows(m)}<button class="gbtn y" data-act="kick" ${kits[0] && kits[1] ? '' : 'disabled'}>Kick off<small>${kits[0] && kits[1] ? `${T.S.matchMin} minutes, one half` : 'Choose both shirt colours first'}</small></button><button class="btn o w" data-act="sheet" data-k="wo">A team did not show up (walkover)</button>${tvChoose(m)}</div>`;
   if (m.state === 'done') return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>Result saved</h3><p>If something is wrong, reopen the match and fix it.</p></div>${shootout(m)}${motmText(m)}${cleanText(m)}<button class="btn y w" data-act="refback">Next match</button><button class="btn o w" data-act="reopen">${armed === 'reopen' ? 'Press again to confirm' : 'Reopen match'}</button></div>`;
   if (d.dev !== Store.DEV) return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>This match is open on another phone</h3><p>If you are taking over as referee, continue here. The other phone will stop.</p></div><button class="btn y w" data-act="take">Continue on this phone</button></div>`;
   if (d.pen) {
@@ -1395,7 +1429,7 @@ function pReferee() {
     ${activeSus(d).map(e => `<div class="sus"><span>${esc(evName(e))} is off</span><span class="num" data-sus="${m.id}|${e.t}"></span></div>`).join('')}
     <div class="pads">${pad(0)}${pad(1)}</div>
     <div class="pads"><button class="btn o" data-act="undo" ${d.ev.length ? '' : 'disabled'}>Undo last</button><button class="btn y" data-act="sheet" data-k="end">End match</button></div>
-    ${d.ev.length ? `<div>${evList(m, true)}</div>` : '<button class="btn o w" data-act="sheet" data-k="wo">Walkover</button>'}<button class="btn o w" data-act="kitsheet">Change shirt colours</button></div>`;
+    ${d.ev.length ? `<div>${evList(m, true)}</div>` : '<button class="btn o w" data-act="sheet" data-k="wo">Walkover</button>'}<button class="btn o w" data-act="kitsheet">Change shirt colours</button>${tvChoose(m)}</div>`;
 }
 
 /* ---------- organiser page ---------- */
@@ -1443,7 +1477,7 @@ const WARN = {
   signedout: 'You are signed out. Sign in again; what you entered is kept on this phone and will be sent.',
   slow: 'Weak connection. Still trying to load the tournament.', refused: 'Not saved. This account is not allowed to make changes.',
 };
-const typing = () => { const a = document.activeElement; return a && a.matches('input:not([type=file]),select,textarea') && (route === 'admin' || a.id === 'motm' || a.id === 'fanname' || a.closest('.login')); };
+const typing = () => { const a = document.activeElement; return a && a.matches('input:not([type=file]),select,textarea') && (route === 'admin' || a.id === 'motm' || a.id === 'fanname' || a.id === 'fanphone' || a.closest('.login')); };
 
 function render() {
   T = FF.build(Store.data.set, Store.data.matches);
@@ -1531,7 +1565,7 @@ const ACT = {
   login: () => login(),
   logout: () => { if (SB) Cloud.out(); setRef(''); render(); scrollTo(0, 0); },
   kick: () => saveRef({ st: 'live', clk: { run: true, at: Date.now(), acc: 0 }, ev: [], kit: [...kits], start: Date.now() }),
-  tv: () => tvOpen(), tvpick: b => { const on = { ...tvOn() }; if (on[b.id]) delete on[b.id]; else on[b.id] = 1; saveSet(s => { s.tv = { ...(s.tv || {}), on }; }); },
+  tv: () => tvOpen(), tvpick: b => tvPick(b.id),
   intro: () => intro(), fav: b => toggleFav(b.k, b.id), mytab: b => { myTab = b.id; render(); }, settings: () => show({ t: 'settings' }), remind: b => { const f = fan(); if (f) { f.rem = +b.v; setFan(f); render(); } },
   vote: b => castVote(b.id, +b.v), signin: () => show({ t: 'signin' }), google: () => { if (SB) return fanGoogle(); show({ t: 'signin', a: 1 }); document.getElementById('fanname').focus(); }, fanok: () => fanSignIn(), fanout: () => { if (SB) { Cloud.out().then(render); Store.role(); show(null); } else if (arm('fanout')) { setFan(null); show(null); } },
   kitsheet: () => show({ t: 'kit' }),
@@ -1635,9 +1669,10 @@ const boot = d => {
   trail = d.trail || [];
   const h = location.hash.slice(1), [, n, p] = /^([a-z0-9]+)(?:-(.+))?$/.exec(h) || [];
   if (PAGES[n]) { route = n; param = p || ''; } else if (PAGES[d.route]) { route = d.route; param = d.param || ''; }
+  const back = SB && /[?&](code|error)=/.test(location.search);   // back from Google: straight to the page, no opening
   Store.onGoogle = fanBack;
   render(); Store.start(later);
-  if (!d.route) intro();
+  if (!d.route && !back) intro();
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 
