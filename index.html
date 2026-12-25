@@ -832,7 +832,7 @@ function tvOpen() {
   const el = document.createElement('div');
   el.className = 'tv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'FootFit TV');
   el.innerHTML = `<div class="tvh"><img src="${MARK}" alt=""><b>FootFit <i>TV</i></b><span class="sp"></span><button data-tvx>Back to score</button></div>
-    <div class="scr">${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${at ? `&start=${at}` : ""}" title="FootFit TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>` : '<video src="intro.mp4" muted loop playsinline autoplay></video><span class="trial">Trial video</span>'}</div>
+    <div class="scr">${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${at ? `&start=${at}` : ""}${T.S.demo ? `&loop=1&playlist=${id}` : ""}" title="FootFit TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>` : '<video src="intro.mp4" muted loop playsinline autoplay></video><span class="trial">Trial video</span>'}</div>
     <div class="tvi"></div>`;
   // Outside the page itself, so a new goal or card never restarts the video.
   document.body.append(el); document.documentElement.classList.add('tving');
