@@ -332,6 +332,12 @@ html[lang=ar] .ar :is(h2,.btn,input,p,label){font-family:var(--body)}
 .past summary{border:1px solid var(--line);border-radius:14px;padding:13px 14px;display:flex;justify-content:space-between} .past summary::after{content:"+";font-size:20px;line-height:1} .past[open] summary::after{content:"−"} .past>div{display:grid;gap:12px;margin-top:12px}
 @media(min-width:900px){.st{max-width:820px;width:100%;margin-inline:auto}}
 
+/* referee app: dashboard and busy courts */
+.dts{display:grid;grid-template-columns:1fr 1fr;gap:10px} .dt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:4px;align-content:start} .dt b{font:800 44px/1 var(--display);color:var(--sun)} .dt span{font-weight:600} .dt small{font-size:12.5px}
+.pr{align-items:flex-start;padding-block:10px} .pr>div{min-width:0;overflow-wrap:anywhere} .pr>div:last-child{text-align:end;flex:none}
+.dl td.n{font-weight:600;overflow-wrap:anywhere}
+.lock{border:1px solid var(--red);border-radius:10px;padding:10px 12px;font-size:14px}
+
 </style>
 </head>
 <body>
@@ -598,6 +604,17 @@ const Cloud = SB && (() => {
   C.saveFan = f => api('/rest/v1/profiles?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: C.user.id, name: f.name, phone: f.ph, teams: f.t || [], players: f.p || [], reminder: f.rem || 0 } });
   C.vote = (id, v) => api('/rest/v1/rpc/cast_vote', { method: 'POST', body: { p_match: id, p_pick: v } });
   C.tv = (add, remove) => api('/rest/v1/rpc/set_tv', { method: 'POST', body: { p_add: add, p_remove: remove } });
+  C.dash = () => api('/rest/v1/rpc/dashboard', { method: 'POST', body: {} });
+  C.newPass = password => api('/auth/v1/user', { method: 'PUT', body: { password } });
+  // Tells the dashboard that one more app is open, and whether it is on a live match. A random number, never the account.
+  let pid = '', pinged = 0, pingAt = '';
+  try { pid = sessionStorage.ffPid || (sessionStorage.ffPid = crypto.randomUUID()); } catch { pid = crypto.randomUUID(); }
+  C.ping = () => {
+    const at = document.querySelector('.tv') ? 'tv' : route === 'live' || (route === 'match' && T?.byId[param]?.state === 'live') ? 'live' : 'app';
+    if (IS_REF || document.hidden || (at === pingAt && Date.now() - pinged < 30000)) return;
+    pinged = Date.now(); pingAt = at;
+    send('/rest/v1/rpc/ping', { method: 'POST', body: { p_id: pid, p_at: at } }).catch(() => {});
+  };
   C.pushKey = () => api('/rest/v1/rpc/push_key', { method: 'POST', body: {} });
   C.savePush = s => { const j = s.toJSON(); return api('/rest/v1/rpc/save_push', { method: 'POST', body: { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth } }); };
   C.dropPush = endpoint => api('/rest/v1/rpc/drop_push', { method: 'POST', body: { p_endpoint: endpoint } });
@@ -652,7 +669,9 @@ const Store = (() => {
         if (st.pending[path] === v) delete st.pending[path];
         st.status = 'ok';
       } catch (e) {
-        if (['invalid_argument', 'quota_exceeded'].includes(e && e.code)) { delete st.pending[path]; st.status = 'refused'; }
+        // The end of the match before it may still be on its way from this phone: wait for it, don't lose the new one.
+        const busy2 = e && e.message === 'court busy', wait = busy2 && Object.keys(st.pending).some(p => p !== path && p.startsWith('matches/'));
+        if (!wait && ['invalid_argument', 'quota_exceeded'].includes(e && e.code)) { delete st.pending[path]; st.status = busy2 ? 'busy' : 'refused'; st.redraw = true; }
         else { st.status = e && e.code === 'signed_out' ? 'signedout' : 'offline'; keep(); changed(); await new Promise(r => setTimeout(r, 2500 + Math.random() * 1500)); }
       }
       keep(); changed();
@@ -692,13 +711,14 @@ const Store = (() => {
       } catch { st.status = Object.keys(data.teams).length ? 'offline' : 'slow'; }
       running = false;
       const now = JSON.stringify([data, st.status, Cloud.counts, Cloud.fans]);
-      if (now !== last) { last = now; changed(); }   // redraw only when something is new
+      if (now !== last || st.redraw) { last = now; st.redraw = false; changed(); }   // redraw only when something is new
     };
     st.refresh = () => round(true);
     const ready = round(true);
     const back = await Cloud.start().catch(() => false); role(); await ready; changed();
     for (const p in st.pending) flush(p);
-    setInterval(() => { if (!document.hidden) round(); }, SB.poll || 5000);
+    Cloud.ping();
+    setInterval(() => { if (!document.hidden) { round(); Cloud.ping(); } }, SB.poll || 5000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) round(true); });
     if (back || Cloud.failed) { if (back) await round(true); st.onGoogle && st.onGoogle(); }
   }
@@ -1373,6 +1393,7 @@ function pFans() {
     ;
 }
 
+
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hex = (c, d) => /^#[0-9a-f]{6}$/i.test(c || '') ? c : d;
@@ -1604,33 +1625,40 @@ const setRef = u => { refUser = u; refId = null; try { sessionStorage.ffRef = u;
 /* Trial sign-in only: it opens the screens but protects nothing, because the check runs on the phone.
    The real version must check the username and password on the server, which must also refuse scores without a valid session. */
 const signIn = async (u, p) => SB ? Cloud.staffIn(u, p) : TRIAL_USERS[u.toLowerCase()] === p;
+let loginAs = '';
 function pLogin() {
+  const who = IS_REF ? SB ? SB.people : Object.keys(TRIAL_USERS).map(u => [u, u]) : null;   // referees pick their name and type only the password
   return `<div class="ref"><div class="login"><img src="${MARK}" alt=""><img class="word" src="${WORD}" alt="FootFit"><h1>${IS_REF ? 'Referee app' : 'Organisers'}</h1>
-    <label class="f" for="lu">Username<input id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    ${who ? `<label class="f" for="lu">Who are you?<select id="lu"><option value="">Choose your name</option>${who.map(([u, n]) => `<option value="${esc(u)}" ${loginAs === u ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : '<label class="f" for="lu">Username<input id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>'}
     <label class="f" for="lp">Password<input id="lp" type="password" autocomplete="current-password" required></label>
     <p class="bad" id="lbad" role="alert"></p><button class="btn y w" data-act="login">Sign in</button></div></div>`;
 }
 async function login() {
   const u = $('#lu').value.trim(), btn = $('[data-act=login]');
-  let ok = false, bad = 'Wrong username or password.';
+  let ok = false, bad = IS_REF ? 'Wrong password.' : 'Wrong username or password.';
+  if (!u) { $('#lbad').textContent = IS_REF ? 'Choose your name first.' : 'Write your username.'; return; }
   btn.disabled = true;
   try { ok = await signIn(u, $('#lp').value); } catch (e) { if (e.code === 'unavailable') bad = 'No connection. Try again.'; }
   btn.disabled = false;
-  if (ok) { document.activeElement?.blur(); if (SB) { Store.role(); Store.retry(); } if (IS_REF) setRef(SB && Cloud.staffName || u.toLowerCase()); render(); scrollTo(0, 0); }
+  if (ok) { $('#lp').value = ''; if (IS_REF && SB) refTab = 'play'; document.activeElement?.blur(); if (SB) { Store.role(); Store.retry(); } if (IS_REF) setRef(SB && Cloud.staffName || u.toLowerCase()); render(); scrollTo(0, 0); }
   else { $('#lbad').textContent = bad; $('#lp').value = ''; $('#lp').focus(); }
 }
 addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest?.('.login') && e.target.matches('input')) login(); });
+// One match at a time on each court: the next one opens when the match on it has ended. The server refuses it too.
+const onCourt = m => T.matches.find(x => x !== m && x.state === 'live' && x.court === m.court);
+const busyNote = x => `<div class="empty"><h3>Court ${x.court} is busy</h3><p>${esc(sideName(x, 0))} v ${esc(sideName(x, 1))} is still being played there. End that match first.</p></div>`;
 function pReferee() {
   if (!refId) {
     const n = night ?? curNight(), ms = T.matches.filter(m => m.night === n).sort(byOrder);
-    const part = (h, st) => { const l = ms.filter(m => st === 'next' ? !['live', 'done'].includes(m.state) : m.state === st); return l.length ? `<h2>${h}</h2>${l.map(m => fixture(m, 'refopen', !sideTeam(m, 0) || !sideTeam(m, 1))).join('')}` : ''; };
-    return `<div class="ref"><div class="row"><img src="${MARK}" alt="FootFit" style="height:44px"><div class="sp"><h2>Choose your match</h2><span class="mute sm">Signed in as ${esc(refUser)}</span></div><button class="btn o" data-act="logout">Sign out</button></div>${nightTabs(n)}${part('Playing now', 'live')}${part('To play', 'next')}${part('Finished', 'done')}</div>`;
+    const part = (h, st) => { const l = st === 'live' ? T.matches.filter(m => m.state === 'live').sort(byOrder) : ms.filter(m => m.state === st); return l.length ? `<h2>${h}</h2>${[1, 2].map(c => st === 'next' && l.find(m => m.court === c && onCourt(m))).filter(Boolean).map(m => `<p class="lock">Court ${m.court} is busy. Its next match opens when ${esc(sideName(onCourt(m), 0))} v ${esc(sideName(onCourt(m), 1))} ends.</p>`).join('')}${l.map(m => fixture(m, 'refopen', !sideTeam(m, 0) || !sideTeam(m, 1) || (st === 'next' && !!onCourt(m)))).join('')}` : ''; };
+    return `<div class="ref"><div class="row"><img src="${MARK}" alt="FootFit" style="height:44px"><div class="sp"><h2>${refTab === 'dash' && isBoss() ? 'Dashboard' : 'Choose your match'}</h2><span class="mute sm">Signed in as ${esc(refUser)}</span></div><button class="btn o" data-act="logout">Sign out</button></div>${refTabs()}${refTab === 'dash' && isBoss() ? pDash() + '</div>' : `${nightTabs(n)}${part('Playing now', 'live')}${part('To play', 'next')}${part('Finished', 'done')}</div>`}`;
   }
   const m = T.byId[refId], d = m.d;
   const head = `<div class="row"><button class="btn o" data-act="refback">Matches</button><span class="sp mute sm">${esc(matchName(m))} · Court ${m.court}</span>${d ? saveNote() : ''}</div>`;
   const score = versus(m, 48);
+  if (!d && onCourt(m)) return `<div class="ref">${head}<div class="board">${score}</div>${busyNote(onCourt(m))}</div>`;
   if (!d) return `<div class="ref">${head}<div class="board">${score}</div><h2>What are they wearing?</h2>${kitRows(m)}<button class="gbtn y" data-act="kick" ${kits[0] && kits[1] ? '' : 'disabled'}>Kick off<small>${kits[0] && kits[1] ? `${T.S.matchMin} minutes, one half` : 'Choose both shirt colours first'}</small></button><button class="btn o w" data-act="sheet" data-k="wo">A team did not show up (walkover)</button>${tvChoose(m)}</div>`;
-  if (m.state === 'done') return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>Result saved</h3><p>If something is wrong, reopen the match and fix it.</p></div>${shootout(m)}${motmText(m)}${cleanText(m)}<button class="btn y w" data-act="refback">Next match</button><button class="btn o w" data-act="reopen">${armed === 'reopen' ? 'Press again to confirm' : 'Reopen match'}</button></div>`;
+  if (m.state === 'done') return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>Result saved</h3><p>If something is wrong, reopen the match and fix it.</p></div>${shootout(m)}${motmText(m)}${cleanText(m)}<button class="btn y w" data-act="refback">Next match</button>${onCourt(m) ? `<p class="lock">Court ${m.court} is busy, so this match can’t be reopened now.</p>` : ''}<button class="btn o w" data-act="reopen" ${onCourt(m) ? 'disabled' : ''}>${armed === 'reopen' ? 'Press again to confirm' : 'Reopen match'}</button></div>`;
   if (d.dev !== Store.DEV) return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>This match is open on another phone</h3><p>If you are taking over as referee, continue here. The other phone will stop.</p></div><button class="btn y w" data-act="take">Continue on this phone</button>${tvChoose(m)}</div>`;
   if (d.pen) {
     const w = FF.penWinner(d.pen, T.S.pens);
@@ -1695,9 +1723,9 @@ const PAGES = IS_REF ? { referee: () => refUser && (!SB || Cloud.user) ? pRefere
 const WARN = {
   none: 'The data is not available. Sign in and open the page again.', offline: 'Weak connection. Still trying; what you enter is kept on this phone.',
   signedout: 'You are signed out. Sign in again; what you entered is kept on this phone and will be sent.',
-  slow: 'Weak connection. Still trying to load the tournament.', refused: 'Not saved. This account is not allowed to make changes.',
+  slow: 'Weak connection. Still trying to load the tournament.', refused: 'Not saved. This account is not allowed to make changes.', busy: 'Not started: another match is being played on this court.',
 };
-const typing = () => { const a = document.activeElement; return a && a.matches('input:not([type=file]),select,textarea') && (route === 'admin' || a.id === 'motm' || a.id === 'fanname' || a.id === 'fanphone' || a.closest('.login')); };
+const typing = () => { const a = document.activeElement; return a && a.matches('input:not([type=file]),select,textarea') && (route === 'admin' || a.id === 'motm' || a.id === 'fanname' || a.id === 'fanphone' || a.closest('.login')) || IS_REF && [...document.querySelectorAll('#lp,#np')].some(x => x.value); };
 
 function render() {
   T = FF.build(Store.data.set, Store.data.matches);
@@ -1786,8 +1814,8 @@ const ACT = {
   sheet: b => show(b.k === 'end' || b.k === 'wo' ? { t: b.k } : { t: 'pick', a: { k: b.k, s: +b.s } }),
   refopen: b => { refId = b.id; kits = []; render(); scrollTo(0, 0); },
   refback: () => { refId = null; render(); scrollTo(0, 0); },
-  login: () => login(),
-  logout: () => { if (SB) Cloud.out(); setRef(''); render(); scrollTo(0, 0); },
+  login: () => login(), reftab: b => { refTab = b.id; passMsg = ''; const i = $('#np'); if (i) i.value = ''; if (refTab === 'dash') loadDash(); render(); scrollTo(0, 0); }, newpass: () => newPass(),
+  logout: () => { if (SB) { Cloud.out(); const i = $('#np'); if (i) i.value = ''; refTab = 'play'; dash = null; } setRef(''); render(); scrollTo(0, 0); },
   kick: () => saveRef({ st: 'live', clk: { run: true, at: Date.now(), acc: 0 }, ev: [], kit: [...kits], start: Date.now() }),
   tv: () => tvOpen(), tvpick: b => tvPick(b.id),
   intro: () => intro(), fav: b => toggleFav(b.k, b.id), mytab: b => { myTab = b.id; render(); }, settings: () => show({ t: 'settings' }), remind: b => remind(+b.v), remindtest: () => remindTest(),
@@ -1873,6 +1901,7 @@ async function uploadImage(el, what) {
 }
 document.addEventListener('change', e => {
   const el = e.target, d = el.dataset, v = el.value.trim();
+  if (el.id === 'lu') { loginAs = el.value; return; }
   if (d.up) uploadImage(el, d.up);
   else if (d.simg || d.gal) uploadShared(el);
   else if (d.path) saveSet(s => setPath(s, d.path, v));
