@@ -305,6 +305,7 @@ a.btn{text-decoration:none;color:inherit} a.btn.y{color:#000}
 .priv{text-align:center} .priv a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
 .vote.ask{border-top:1px solid var(--line);padding-top:12px;gap:8px} .fv .vote.ask{padding:12px 14px 14px;margin-top:2px} .vote.ask h3{font-size:16px;color:var(--sun)}
 .vote.ask .opts>button{min-height:44px;padding:4px 5px;border-radius:10px;background:var(--sun);color:#000;font-weight:700;font-size:13px;letter-spacing:-.02em;overflow-wrap:anywhere} .vote.ask .opts>button:active{background:#fff}
+.vote.ask .opts>button.off{background:#242424;color:#fff} .vote.ask small{color:var(--mute);opacity:1}
 
 </style>
 </head>
@@ -654,8 +655,9 @@ const Store = (() => {
     const round = async all => {
       if (running) return; running = true;
       try {
+        const was = Object.keys(data.matches).join();
         await pull(all || n % 6 === 0 ? ['matches', 'settings', 'teams'] : ['matches']);
-        if (!IS_REF && (all || n % 6 === 0)) await Cloud.loadVotes().catch(() => {});
+        if (!IS_REF && (all || n % 6 === 0 || was !== Object.keys(data.matches).join())) await Cloud.loadVotes().catch(() => {});
         if (!Object.keys(st.pending).length) st.status = 'ok';
         n++;
       } catch { st.status = Object.keys(data.teams).length ? 'offline' : 'slow'; }
@@ -1110,11 +1112,11 @@ function voteBox(m) {
   const f = fan(), mine = f && f.v[m.id], open = canVote(m), order = m.st === 'groups' ? [0, 2, 1] : [0, 1];
   const name = i => i === 2 ? 'Draw' : esc(sideName(m, i));
   if (open && mine == null) return `<div class="vote ask"><h3>Vote: who will win?</h3><div class="opts">${order.map(i => `<button data-act="vote" data-id="${m.id}" data-v="${i}">${name(i)}</button>`).join('')}</div></div>`;
-  const { p, sum } = voteShare(m, mine), res = voteResult(m), tag = open ? 'Change it until kick-off' : 'Voting closed';
-  const said = mine == null ? '' : res == null ? 'Your vote' : res === mine ? 'Your vote was right' : 'Your vote was wrong';
-  // After kick-off everyone sees how the fans voted, big and in one bar.
-  if (!open) return `<div class="vote shut"><p>${said || "Fans’ votes"}<span>${tag}</span></p>${sum ? `<div class="pcts">${order.map(i => `<div class="${mine === i ? "me" : ""}"><b>${p[i]}%</b><span>${name(i)}</span></div>`).join("")}</div><div class="split" aria-hidden="true">${order.map(i => p[i] ? `<i class="s${i}" style="flex-grow:${p[i]}"></i>` : "").join("")}</div><small>${sum} ${sum === 1 ? "vote" : "votes"}</small>` : "<small>Nobody voted on this match.</small>"}</div>`;
-  return `<div class="vote"><p>${said || "Fans’ votes"}<span>${tag}</span></p><div class="opts">${order.map(i => `<${open ? `button data-act="vote" data-id="${m.id}" data-v="${i}" aria-pressed="${mine === i}"` : 'div'} class="res ${mine === i ? 'me' : ''} ${res === i ? 'won' : ''}"><i style="width:${p[i]}%"></i><span>${name(i)}</span><b>${p[i]}%</b></${open ? 'button' : 'div'}>`).join('')}</div><small>${sum} ${sum === 1 ? "vote" : "votes"}</small></div>`;
+  // Before kick-off nobody sees the percentages, so nobody copies the crowd. The server hides them too.
+  if (open) return `<div class="vote ask"><h3>Your vote</h3><div class="opts">${order.map(i => `<button class="${mine === i ? "" : "off"}" data-act="vote" data-id="${m.id}" data-v="${i}" aria-pressed="${mine === i}">${name(i)}</button>`).join("")}</div><small>Change it until kick-off. Percentages show after that.</small></div>`;
+  const { p, sum } = voteShare(m, mine), res = voteResult(m);
+  const said = mine == null ? "Fans’ votes" : res == null ? "Your vote" : res === mine ? "Your vote was right" : "Your vote was wrong";
+  return `<div class="vote shut"><p>${said}<span>Voting closed</span></p>${sum ? `<div class="pcts">${order.map(i => `<div class="${mine === i ? "me" : ""}"><b>${p[i]}%</b><span>${name(i)}</span></div>`).join("")}</div><div class="split" aria-hidden="true">${order.map(i => p[i] ? `<i class="s${i}" style="flex-grow:${p[i]}"></i>` : "").join("")}</div><small>${sum} ${sum === 1 ? "vote" : "votes"}</small>` : "<small>Nobody voted on this match.</small>"}</div>`;
 }
 const withVote = m => m.state === 'next' || m.state === 'live' || (sideTeam(m, 0) && sideTeam(m, 1) && voteShare(m, fan()?.v[m.id]).sum) ? `<div class="fv">${fixture(m)}${voteBox(m)}</div>` : fixture(m);
 function castVote(id, v) {
@@ -1122,9 +1124,7 @@ function castVote(id, v) {
   if (!m || !canVote(m)) return show({ t: 'closed' });   // kick-off came while the page was open
   if (!f) { wantVote = { id, v }; return show({ t: 'signin' }); }
   if (SB) {
-    const n = Cloud.counts[id] = [...(Cloud.counts[id] || [0, 0, 0])];
-    if (f.v[id] != null) n[f.v[id]]--;
-    n[v]++; f.v[id] = v; Cloud.vote(id, v).catch(cloudFail); return render();
+    f.v[id] = v; Cloud.vote(id, v).catch(cloudFail); return render();
   }
   f.v[id] = v; setFan(f); render();
 }
@@ -1283,9 +1283,7 @@ function pLive() {
   const live = T.matches.filter(m => m.state === 'live').sort((a, b) => isTv(b) - isTv(a)), next = T.matches.filter(m => m.state === 'next').sort(byOrder);
   const done = T.matches.filter(m => m.state === 'done').sort((a, b) => (b.d.end || 0) - (a.d.end || 0));
   const n = next[0], up = n ? next.filter(m => m.night === n.night).slice(live.length ? 1 : 0, live.length ? 5 : 4) : [];
-  const lg = [...new Set(live.filter(m => m.group).map(m => m.group))];
   return `${presented()}${myStrip()}${live.length ? `<section class="lives">${live.map(liveCard).join('')}${n ? liveCard(n) : ''}</section>` : `<div class="empty"><h3>No match is being played now</h3>${n ? `<p>Next match: ${esc(dateText(n.date))} at ${esc(time12(n.min))}</p>` : ''}</div>`}${strip()}
-    ${lg.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">${lg.map(g => groupTable(g)).join('')}${thirdTable()}</div>` : ''}
     ${up.length ? heads(live.length ? 'Up next' : 'Next matches', `<span class="mute sm">${esc(dateText(n.date))}</span>`) + `<div class="grid">${up.map(withVote).join('')}</div>` : ''}
     ${done.length ? heads('Latest results') + `<div class="grid">${done.slice(0, 4).map(m => fixture(m)).join('')}</div>` : ''}`;
 }
