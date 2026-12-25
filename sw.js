@@ -3,7 +3,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch {}
-  e.waitUntil(self.registration.showNotification(d.title || 'FootFit', { body: d.body || '', tag: d.tag || 'footfit', icon: 'icon-192.png', badge: 'badge.png', data: { url: d.url || './' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'FootFit', { body: d.body || '', tag: d.tag || 'footfit', icon: 'logo-192.png', badge: 'badge.png', data: { url: d.url || './' } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
