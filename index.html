@@ -7,6 +7,10 @@
 <meta name="claude:search" content="FootFit Ramadan 2027 football tournament app. Fans follow live matches, group tables, knockout rounds, schedule, teams and top scorers; referees score matches on a separate screen and organisers edit teams, draw and dates. Black and yellow FootFit look. Also known as: league manager, live score, Ramadan cup, football tournament.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Readex+Pro:wght@400;600;700&display=swap">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="FootFit">
+<meta name="theme-color" content="#000000">
 <style>
 /* Layout: one phone-width column that opens into a grid; true black, hairline edges, yellow only for what matters now; the goal moment is the one full yellow screen. */
 :root{
@@ -306,6 +310,7 @@ a.btn{text-decoration:none;color:inherit} a.btn.y{color:#000}
 .vote.ask{border-top:1px solid var(--line);padding-top:12px;gap:8px} .fv .vote.ask{padding:12px 14px 14px;margin-top:2px} .vote.ask h3{font-size:16px;color:var(--sun)}
 .vote.ask .opts>button{min-height:44px;padding:4px 5px;border-radius:10px;background:var(--sun);color:#000;font-weight:700;font-size:13px;letter-spacing:-.02em;overflow-wrap:anywhere} .vote.ask .opts>button:active{background:#fff}
 .vote.ask .opts>button.off{background:#242424;color:#fff} .vote.ask small{color:var(--mute);opacity:1}
+.steps{padding-inline-start:22px;display:grid;gap:8px;margin:10px 0}
 
 </style>
 </head>
@@ -573,6 +578,10 @@ const Cloud = SB && (() => {
   C.saveFan = f => api('/rest/v1/profiles?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: C.user.id, name: f.name, phone: f.ph, teams: f.t || [], players: f.p || [], reminder: f.rem || 0 } });
   C.vote = (id, v) => api('/rest/v1/rpc/cast_vote', { method: 'POST', body: { p_match: id, p_pick: v } });
   C.tv = (add, remove) => api('/rest/v1/rpc/set_tv', { method: 'POST', body: { p_add: add, p_remove: remove } });
+  C.pushKey = () => api('/rest/v1/rpc/push_key', { method: 'POST', body: {} });
+  C.savePush = s => { const j = s.toJSON(); return api('/rest/v1/rpc/save_push', { method: 'POST', body: { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth } }); };
+  C.dropPush = endpoint => api('/rest/v1/rpc/drop_push', { method: 'POST', body: { p_endpoint: endpoint } });
+  C.testPush = () => api('/functions/v1/push', { method: 'POST', body: { test: true } });
   C.loadVotes = async () => {
     const [n, fans] = await Promise.all([send('/rest/v1/rpc/vote_counts'), api('/rest/v1/rpc/fan_table')]), by = {};
     n.forEach(x => { (by[x.match_id] = by[x.match_id] || [0, 0, 0])[x.pick] = +x.n; });
@@ -1034,10 +1043,66 @@ function myStrip() {
   if (!any) return `<button class="nx add" data-go="teams">${star(false, 22)}<span class="sp"><b>Follow your team</b><small>Choose a favourite and see its next match here</small></span></button>`;
   return `<section class="mine">${heads('My matches', '<button class="lnk" data-go="profile">See all</button>')}${ns.slice(0, 3).map(nextRow).join('') || '<p class="mute">No coming match for your favourites yet.</p>'}</section>`;
 }
-// Settings of the account. Trial: only the choice is kept; sending needs the server and the public link.
+/* Match reminders on this phone. The choice (15 or 30 minutes) belongs to the account; each phone gives its own permission.
+   here: null = not known yet, true = this phone gets them. note = the last answer, shown under the buttons. */
+const Push = (() => {
+  const P = { here: null, busy: false, note: '' }, home = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  P.iphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  P.can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  P.needsHome = () => P.iphone() && !home();
+  const sub = async () => { const r = await navigator.serviceWorker.getRegistration('./'); return r ? r.pushManager.getSubscription() : null; };
+  // On opening: is this phone still signed up? The browser may have changed its address since.
+  P.look = async () => {
+    P.here = 0;
+    if (P.can() && Notification.permission === 'granted') { const s = await sub().catch(() => null); if (s && Cloud.me) { await Cloud.savePush(s); P.here = true; } }
+    P.here = P.here === true;
+  };
+  P.on = async () => {
+    if (await Notification.requestPermission() !== 'granted') throw 'blocked';
+    await navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' });
+    const reg = await navigator.serviceWorker.ready, key = await Cloud.pushKey(), ask = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) });
+    const s = await ask().catch(async e => { const was = await reg.pushManager.getSubscription(); if (!was) throw e; await was.unsubscribe(); return ask(); });
+    await Cloud.savePush(s); P.here = true;
+  };
+  P.off = async () => { P.here = false; if (!P.can()) return; const s = await sub().catch(() => null); if (s) { await Cloud.dropPush(s.endpoint).catch(() => {}); await s.unsubscribe().catch(() => {}); } };
+  return P;
+})();
+async function remind(v) {
+  const f = fan(); if (!f || Push.busy) return;
+  if (!SB) { f.rem = v; setFan(f); return render(); }
+  Push.note = '';
+  if (!v) { f.rem = 0; setFan(f); Push.off(); return render(); }
+  if (Push.needsHome() || !Push.can()) return render();
+  Push.busy = true; render();
+  try {
+    if (!Push.here) { await Push.on(); f.rem = v; setFan(f); await Push.test(); } else { f.rem = v; setFan(f); }
+  } catch (e) { Push.note = e === 'blocked' ? 'blocked' : 'failed'; }
+  Push.busy = false; render();
+}
+Push.test = async () => { try { const r = await Cloud.testPush(); Push.note = r.sent ? 'sent' : 'failed'; } catch (e) { Push.note = e.status === 429 ? 'wait' : 'failed'; } };
+async function remindTest() { if (Push.busy) return; Push.busy = true; Push.note = ''; render(); await Push.test(); Push.busy = false; render(); }
+const PUSHNOTE = {
+  sent: 'We sent a test notification to this phone.', wait: 'Wait 20 seconds, then try again.',
+  failed: 'That did not work. Check your connection and try again.',
+  blocked: 'Notifications are blocked for FootFit. Allow them in your browser or phone settings, then try again.',
+};
+function remindBox(f) {
+  const v = f.rem || 0, seg = `<div class="seg">${[[0, 'Off'], [15, '15 min'], [30, '30 min']].map(([n, t]) => `<button class="${v === n ? 'on' : ''}" data-act="remind" data-v="${n}" aria-pressed="${v === n}" ${Push.busy ? 'disabled' : ''}>${t}</button>`).join('')}</div>`;
+  const head = '<h3>Match reminders</h3><p class="mute">Get a notification before your favourites play.</p>';
+  if (!SB) return head + seg + '<p class="mute sm">Trial version: your choice is saved, but notifications are not sent here.</p>';
+  if (Push.needsHome()) return head + '<p>On iPhone, reminders work from the Home Screen app:</p><ol class="steps"><li>Open this page in Safari and press Share.</li><li>Choose Add to Home Screen.</li><li>Open FootFit from its new icon, sign in, and come back here.</li></ol>';
+  if (!Push.can()) return head + '<p>This browser cannot show notifications. Open FootFit in Chrome, then come back here.</p>';
+  const none = !(f.t || []).length && !(f.p || []).length;
+  return head + seg + (Push.busy ? '<p class="mute sm" role="status">One moment…</p>' : Push.note ? `<p class="sm" role="status">${PUSHNOTE[Push.note]}</p>` : '')
+    + (v && Push.here === false && !Push.busy ? `<p>This phone is not getting your reminders yet.</p><button class="btn y w" data-act="remind" data-v="${v}">Turn on for this phone</button>` : '')
+    + (v && Push.here && !Push.busy ? '<button class="btn o w" data-act="remindtest">Send a test notification</button>' : '')
+    + (v && none ? '<p>Choose a favourite team or player, so we know which matches to remind you about.</p><button class="btn w" data-go="teams">Choose from the teams</button>' : '');
+}
+// Settings of the account.
 function sheetSettings() {
   const f = fan(); if (!f) return sheetTop('Settings');
-  return sheetTop('Settings') + `<h3>Match reminders</h3><p class="mute">Get a notification before your favourites play.</p><div class="seg">${[[0, 'Off'], [15, '15 min'], [30, '30 min']].map(([v, n]) => `<button class="${(f.rem || 0) === v ? 'on' : ''}" data-act="remind" data-v="${v}" aria-pressed="${(f.rem || 0) === v}">${n}</button>`).join('')}</div><p class="mute sm">Trial version: your choice is saved, but notifications are not sent yet.</p><button class="btn o w" data-act="fanout">${armed === 'fanout' ? 'Press again: this deletes your votes and favourites' : 'Sign out'}</button>`;
+  if (SB && Push.here === null) Push.look().catch(() => {}).then(render);
+  return sheetTop('Settings') + remindBox(f) + `<button class="btn o w" data-act="fanout">${armed === 'fanout' ? 'Press again: this deletes your votes and favourites' : 'Sign out'}</button>`;
 }
 let myTab = 'm';
 const GEAR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>';
@@ -1575,8 +1640,8 @@ const ACT = {
   logout: () => { if (SB) Cloud.out(); setRef(''); render(); scrollTo(0, 0); },
   kick: () => saveRef({ st: 'live', clk: { run: true, at: Date.now(), acc: 0 }, ev: [], kit: [...kits], start: Date.now() }),
   tv: () => tvOpen(), tvpick: b => tvPick(b.id),
-  intro: () => intro(), fav: b => toggleFav(b.k, b.id), mytab: b => { myTab = b.id; render(); }, settings: () => show({ t: 'settings' }), remind: b => { const f = fan(); if (f) { f.rem = +b.v; setFan(f); render(); } },
-  vote: b => castVote(b.id, +b.v), signin: () => show({ t: 'signin' }), google: () => { if (SB) return fanGoogle(); show({ t: 'signin', a: 1 }); document.getElementById('fanname').focus(); }, fanok: () => fanSignIn(), fanout: () => { if (SB) { Cloud.out().then(render); Store.role(); show(null); } else if (arm('fanout')) { setFan(null); show(null); } },
+  intro: () => intro(), fav: b => toggleFav(b.k, b.id), mytab: b => { myTab = b.id; render(); }, settings: () => show({ t: 'settings' }), remind: b => remind(+b.v), remindtest: () => remindTest(),
+  vote: b => castVote(b.id, +b.v), signin: () => show({ t: 'signin' }), google: () => { if (SB) return fanGoogle(); show({ t: 'signin', a: 1 }); document.getElementById('fanname').focus(); }, fanok: () => fanSignIn(), fanout: () => { if (SB) { show(null); Push.off().then(() => Cloud.out()).then(() => { Push.here = null; Store.role(); render(); }); } else if (arm('fanout')) { setFan(null); show(null); } },
   kitsheet: () => show({ t: 'kit' }),
   kit: b => { const d = Store.data.matches[refId] && refDoc(); if (!d) { kits[+b.s] = b.k; return render(); } d.kit = [...(d.kit || [])]; d.kit[+b.s] = b.k; if (!d.kit[0]) d.kit[0] = 'black'; if (!d.kit[1]) d.kit[1] = 'white'; saveRef(d); },
   take: () => saveRef(refDoc()),
@@ -1670,6 +1735,9 @@ document.addEventListener('change', e => {
   if (route === 'admin' && el.matches('select,input[type=color]')) { el.blur(); later(); }
 });
 document.addEventListener('focusout', () => { if (route === 'admin') setTimeout(later, 60); });
+
+// A pressed notification opens its match in the page that is already open.
+if (SB && !IS_REF && 'serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (/^#[\w-]+$/.test(e.data?.go || '')) location.hash = e.data.go; });
 
 // A new version reloads open pages: put the viewer back where they were.
 window.claude?.hot?.snapshot?.(() => ({ route, param, trail, refId, editId, night }));
