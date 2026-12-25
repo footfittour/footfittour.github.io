@@ -321,6 +321,17 @@ html[lang=ar] .ar :is(h2,.btn,input,p,label){font-family:var(--body)}
 [dir=rtl] .intro .ttl{line-height:1.35} [dir=rtl] .tbl th{font-size:11.5px}
 @media(max-width:400px){html[lang=en] .top .t{font-size:12px} .lang{padding:0 7px}}
 
+/* schedule: a box for each kick-off time, a row for each court */
+.days button{display:grid;align-content:center;gap:3px;min-height:56px} .days b{font:800 15px/1.2 var(--display);font-stretch:95%} .days small{font-size:11.5px;font-weight:500;line-height:1.2}
+.chips{display:flex;gap:8px} .chips button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:99px;font-weight:600;font-size:14px;color:var(--mute)} .chips .on{border-color:var(--sun);color:var(--ink)}
+.st{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden} .st>h3{padding:9px 14px;background:#171717;font-size:16px;line-height:1.3} .st.on{border-color:var(--sun)} .st.on>h3{background:var(--sun);color:#000}
+.sr{display:grid;grid-template-columns:1fr 50px 1fr;align-items:center;gap:8px 4px;width:100%;padding:10px 14px 12px} .sr+.sr{border-top:1px solid var(--line)}
+.sm1{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);line-height:1.3} .sr .go,.sr .now{color:var(--sun);font-weight:700}
+.ss{display:flex;align-items:center;gap:7px;min-width:0;font-weight:600;font-size:13.5px;line-height:1.25} .ss>span{min-width:0;overflow-wrap:anywhere} .ss.s1{flex-direction:row-reverse;text-align:end} .ss.lost{color:var(--mute)} .ss .tbd{font-size:12.5px;color:var(--mute);font-weight:400}
+.sc{display:grid;justify-items:center;text-align:center} .sc b{font:800 21px/1.1 var(--display);font-stretch:90%;color:var(--ink)} .sc small{font-size:12px;font-weight:600;color:var(--mute)} .sc i{font-style:normal;color:var(--mute)} .sr.playing .sc b{color:var(--sun)}
+.past summary{border:1px solid var(--line);border-radius:14px;padding:13px 14px;display:flex;justify-content:space-between} .past summary::after{content:"+";font-size:20px;line-height:1} .past[open] summary::after{content:"−"} .past>div{display:grid;gap:12px;margin-top:12px}
+@media(min-width:900px){.st{max-width:820px;width:100%;margin-inline:auto}}
+
 </style>
 </head>
 <body>
@@ -762,6 +773,8 @@ const AR = {
   'Qualifying places': 'مراكز التأهل', 'Best 4 third places qualify': 'أفضل 4 توالت يتأهلوا', 'Group matches': 'مباريات المجموعة', 'Best third places': 'أفضل فرق في المركز الثالث', 'Points, then goal difference, then goals scored. The top 4 reach the Round of 16.': 'النقط، وبعدها فارق الأهداف، وبعدها الأهداف المسجلة. أول 4 يوصلوا دور الـ16.',
   'Moving up': 'طالع', 'Moving down': 'نازل', 'Teams appear here as soon as the group matches finish.': 'الفرق هتظهر هنا أول ما مباريات المجموعات تخلص.',
   'th:Team': 'الفريق', 'th:P': 'لعب', 'th:W': 'ف', 'th:D': 'ت', 'th:L': 'خ', 'th:GD': 'فارق', 'th:Pts': 'نقط',
+  // schedule
+  'All matches': 'كل المباريات', 'Knockouts': 'خروج المغلوب', 'My teams': 'فرقي', 'Vote': 'صوّت', 'Voted ✓': 'صوّتت ✓', 'Your teams do not play on this day.': 'فرقك مش بتلعب في اليوم ده.',
   // teams
   'No teams registered yet.': 'مفيش فرق مسجلة لسه.', 'Waiting for the draw': 'في انتظار القرعة', 'Team not found': 'الفريق مش موجود', 'Favourite team': 'فريقك المفضل', 'Add to favourites': 'أضف للمفضلة', 'Press a player to add them to your favourites.': 'دوس على أي لاعب عشان تضيفه للمفضلة.', 'Players are not registered yet.': 'اللاعيبة لسه ماتسجلوش.', 'Team matches': 'مباريات الفريق', 'GK': 'حارس', 'mute:C': 'كابتن', 'You': 'إنت',
   // statistics
@@ -817,7 +830,7 @@ const ARP = [
   [/^Goals: (\d+)\. Matches finished: (\d+)\.$/, (g, m) => `الأهداف: ${g}. المباريات اللي خلصت: ${m}.`], [/^Dead level: (.+)\. The organisers will draw lots\.$/, l => `تعادل كامل: ${l.split(', ').map(p => p.split(' and ').map(nm).join(' و')).join('، ')}. المنظمين هيعملوا قرعة.`],
   [/^Awarded 3 : 0\. (.+) withdrew\.$/, n => `اتحسبت 3 : 0. ${nm(n)} انسحب.`], [/^Next on FootFit TV, (.+)$/, t => `التالي على FootFit TV، ${arText(t)}`],
   [/^Votes sent: (\d+)$/, n => `أصوات اتبعتت: ${n}`], [/^Place (\d+)$/, n => `المركز ${n}`], [/^You are in place (\d+)$/, n => `إنت في المركز ${n}`], [/^Your vote: (.+)$/, n => `تصويتك: ${nm(n)}`], [/^(.+) and (\d+) more$/, (l, n) => `${nm(l)} و${n} كمان`],
-  [/^(@\w[\w.]*)$/, n => '\u2068' + n + '\u2069'], [/^Photo (\d+) of (\d+)$/, (a, b) => `صورة ${a} من ${b}`], [/^Open photo (\d+)$/, n => `افتح صورة ${n}`], [/^Remove (.+) from favourites$/, n => `شيل ${nm(n)} من المفضلة`], [/^Ramadan (\d{4})$/, y => `رمضان ${y}`], [/^(.+) champions$/, n => `بطل ${arText(n)}`], [/^Instagram (@.+)$/, n => `إنستجرام ${nm(n)}`],
+  [/^(@\w[\w.]*)$/, n => '\u2068' + n + '\u2069'], [/^Finished matches \((\d+)\)$/, n => `المباريات اللي خلصت (${n})`], [/^Photo (\d+) of (\d+)$/, (a, b) => `صورة ${a} من ${b}`], [/^Open photo (\d+)$/, n => `افتح صورة ${n}`], [/^Remove (.+) from favourites$/, n => `شيل ${nm(n)} من المفضلة`], [/^Ramadan (\d{4})$/, y => `رمضان ${y}`], [/^(.+) champions$/, n => `بطل ${arText(n)}`], [/^Instagram (@.+)$/, n => `إنستجرام ${nm(n)}`],
   [/^A match is one half of (\d+) minutes\.$/, n => `المباراة شوط واحد ${n} دقيقة.`], [/^(?:All matches|Matches) are played at (.+)\.$/, v => `المباريات بتتلعب في ${arText(v)}.`], [/^A squad has up to (\d+) players\..+approval\.$/, n => `القايمة لحد ${n} لاعيبة. تغيير اللاعب للإصابة بس، وبموافقة المنظمين.`],
   [/^(.+) v (.+)$/, (a, b) => `${nm(a)} ضد ${nm(b)}`],
 ];
@@ -1488,9 +1501,26 @@ function pStage() {
 }
 const curNight = () => { const m = T.matches.find(m => m.state === 'live') || [...T.matches].sort(byOrder).find(m => m.state === 'next'); return m ? m.night : 3; };
 const nightTabs = n => `<div class="seg">${NIGHTS.map((x, i) => `<button class="${i === n ? 'on' : ''}" data-act="night" data-id="${i}" aria-pressed="${i === n}">${x}</button>`).join('')}</div>`;
+// The schedule is a timetable: one box for each kick-off time, one short row for each court. Votes and details open with the match.
+const dayMonth = d => new Date(d + 'T12:00:00Z').toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
+let mineOnly = false;
+function schedRow(m) {
+  const pen = penText(m), voted = fan()?.v[m.id] != null;
+  const side = i => { const t = sideTeam(m, i); return `<span class="ss s${i} ${m.win !== null && m.win !== i ? 'lost' : ''}">${crest(t, 26)}<span class="${t ? '' : 'tbd'}">${esc(sideName(m, i))}${t && isFav('t', t.id) ? ' ' + star(true, 12) : ''}</span></span>`; };
+  const right = m.state === 'live' ? `<b class="now">Live <span class="num" data-clock="${m.id}"></span></b>` : m.state === 'done' ? `<span>${m.d.wo != null ? 'Walkover' : 'Full time'}</span>` : canVote(m) ? `<b class="go">${voted ? 'Voted ✓' : 'Vote'}</b>` : '';
+  const mid = m.state === 'next' ? '<i>v</i>' : `<b class="rs num">${m.score.join(' : ')}</b>${pen ? `<small class="rs num">(${pen.join(' : ')})</small>` : ''}`;
+  return `<button class="sr ${m.state === 'live' ? 'playing' : ''}" data-act="match" data-id="${m.id}"><span class="sm1"><span>Court ${m.court} · ${esc(matchName(m))}${tvTag(m)}</span>${right}</span>${side(0)}<span class="sc">${mid}</span>${side(1)}</button>`;
+}
+const schedSlots = ms => [...new Set(ms.map(m => m.slot))].sort((a, b) => a - b).map(s => { const x = ms.filter(m => m.slot === s).sort(byOrder); return `<section class="st ${x.some(m => m.state === 'live') ? 'on' : ''}"><h3>${esc(time12(x[0].min))}</h3>${x.map(schedRow).join('')}</section>`; }).join('');
 function pSchedule() {
-  const n = night ?? curNight(), ms = T.matches.filter(m => m.night === n), slots = [...new Set(ms.map(m => m.slot))].sort((a, b) => a - b);
-  return `${nightTabs(n)}${heads(esc(dateText(T.S.dates[n])), `<span class="mute sm">${ms.length} matches</span>`)}${slots.map(s => { const x = ms.filter(m => m.slot === s); return `<div class="slot"><time>${esc(time12(x[0].min))}</time><div class="two">${x.map(withVote).join('')}</div></div>`; }).join('')}`;
+  const n = night ?? curNight(), all = T.matches.filter(m => m.night === n).sort(byOrder), favsOn = favTeams().length + favPlayers().length > 0;
+  const my = new Set([...favTeams().map(t => t.id), ...favPlayers().map(p => p.team.id)]), only = mineOnly && favsOn;
+  const ms = only ? all.filter(m => [0, 1].some(i => my.has(sideTeam(m, i)?.id))) : all;
+  const done = ms.filter(m => m.state === 'done'), rest = ms.filter(m => m.state !== 'done'), fold = done.length && rest.length;
+  const tabs = `<div class="seg days">${T.S.dates.map((d, i) => `<button class="${i === n ? 'on' : ''}" data-act="night" data-id="${i}" aria-pressed="${i === n}"><b>${esc(dayMonth(d))}</b><small>${{ groups: 'Groups', r16: 'Knockouts', r8: 'Knockouts', semis: 'Final', final: 'Final' }[T.matches.find(m => m.night === i)?.st] || ''}</small></button>`).join('')}</div>`;
+  const pick = favsOn ? `<div class="chips">${[[0, 'All matches'], [1, 'My teams']].map(([k, t]) => `<button class="${only === !!k ? 'on' : ''}" data-act="mineonly" data-v="${k}" aria-pressed="${only === !!k}">${k ? star(only, 15) : ''}<span>${t}</span></button>`).join('')}</div>` : '';
+  return `${tabs}${heads(esc(dateText(T.S.dates[n])), `<span class="mute sm">${all.length} matches</span>`)}${pick}`
+    + (fold ? `<details class="past" data-k="past"><summary>Finished matches (${done.length})</summary><div>${schedSlots(done)}</div></details>${schedSlots(rest)}` : schedSlots(ms) || '<div class="empty">Your teams do not play on this day.</div>');
 }
 const teamCard = t => `<button class="team" data-act="team" data-id="${t.id}">${crest(t, 72)}<span>${esc(t.name)}${isFav('t', t.id) ? ' ' + star(true, 16) : ''}</span></button>`;
 function pTeams() {
@@ -1751,6 +1781,7 @@ const ACT = {
   lang: () => { document.activeElement?.blur(); setLang(LANG === 'ar' ? 'en' : 'ar'); render(); },
   match: b => go('match-' + b.id), back: () => go(trail.pop() || HOME, true), stat: b => { statTab = b.id; render(); }, photo: b => show({ t: 'photo', a: +b.id }), team: b => show({ t: 'team', a: b.id }), rules: () => show({ t: 'rules' }),
   close: () => { wantVote = wantFav = null; document.activeElement?.blur(); show(null); },
+  mineonly: b => { mineOnly = b.v === '1'; render(); },
   night: b => { night = +b.id; render(); },
   sheet: b => show(b.k === 'end' || b.k === 'wo' ? { t: b.k } : { t: 'pick', a: { k: b.k, s: +b.s } }),
   refopen: b => { refId = b.id; kits = []; render(); scrollTo(0, 0); },
