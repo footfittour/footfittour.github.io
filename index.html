@@ -302,6 +302,8 @@ a.btn{text-decoration:none;color:inherit} a.btn.y{color:#000}
 .ar{display:contents} .ar h2,.ar .btn,.ar input,.ar p,.ar label{font-family:"Segoe UI","Geeza Pro","Noto Sans Arabic",Tahoma,sans-serif;letter-spacing:0} .ar p{line-height:1.7} .ar #fanphone{text-align:right}
 .note{font-size:14px;line-height:1.7;color:var(--ink)}
 
+.priv{text-align:center} .priv a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
+
 </style>
 </head>
 <body>
@@ -926,7 +928,7 @@ function pMore() {
   <button class="door" data-go="sponsors"><h2>Sponsors</h2><span class="doors">${sponsors().slice(0, 4).map(spLogo).join('')}</span></button>
   <button class="door" data-go="about"><h2>About FootFit</h2><span>${about.insta ? '@' + esc(about.insta) : 'The academy'}</span></button>
   <button class="door" data-act="rules"><h2>Tournament rules</h2><span>Format, cards and conduct</span></button>
-  ${Store.canEdit !== false ? '<button class="btn o w" data-go="admin">Manage tournament</button>' : ''}`;
+  ${Store.canEdit !== false ? '<button class="btn o w" data-go="admin">Manage tournament</button>' : ''}${PRIVACY}`;
 }
 const backRow = (t, x = '') => `<div class="row"><button class="btn o" data-act="back">Back</button><h1 class="sp" style="font-size:26px">${t}</h1>${x}</div>`;
 const pGallery = () => backRow('Gallery') + (albums().map(a => `<button class="album" data-go="album-${esc(a.id)}"><div class="thumbs">${(a.photos || []).slice(0, 3).map(p => `<img src="${esc(pic(p))}" alt="">`).join('')}</div><div class="row"><h2 class="sp">${esc(a.title)}</h2><span class="mute sm">${(a.photos || []).length} photos</span></div>${a.champ ? `<p class="mute">Champions: <b style="color:var(--ink)">${esc(a.champ)}</b></p>` : ''}</button>`).join('') || '<div class="empty">No albums yet.</div>');
@@ -943,7 +945,7 @@ function pAbout() {
   const a = T.S.about || {}, wa = String(a.wa || '').replace(/\D/g, '');
   return backRow('About FootFit') + `<section class="about"><img src="${MARK}" alt=""><img class="word" src="${WORD}" alt="FootFit">${String(a.text || '').split('\n').filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}</section>
   <div class="nums"><div><b>24</b><span>teams</span></div><div><b>${T.matches.length}</b><span>matches</span></div><div><b>${T.S.dates.length}</b><span>Fridays</span></div></div>
-  ${a.insta ? `<a class="btn y w" href="https://www.instagram.com/${encodeURIComponent(a.insta)}" target="_blank" rel="noopener">Instagram @${esc(a.insta)}</a>` : ''}${wa ? `<a class="btn w" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<p class="mute">Matches are played at ${esc(T.S.venue)}.</p>`;
+  ${a.insta ? `<a class="btn y w" href="https://www.instagram.com/${encodeURIComponent(a.insta)}" target="_blank" rel="noopener">Instagram @${esc(a.insta)}</a>` : ''}${wa ? `<a class="btn w" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<p class="mute">Matches are played at ${esc(T.S.venue)}.</p>${PRIVACY}`;
 }
 
 /* ---------- organiser panels for the new parts ---------- */
@@ -1152,9 +1154,10 @@ function fanWants() {
   if (w) castVote(w.id, w.v); else if (x) { sheet = x.back || null; toggleFav(x.k, x.id); } else render();
 }
 const GOOGLE = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>';
+const PRIVACY = SB ? `<p class="sm priv"><a href="privacy.html">Privacy policy</a></p>` : "";
 // Only the step with the name and the number is in Arabic, so every fan understands the prize rule.
 function sheetSignin(a) {
-  if (!a) return `<div class="row"><h2 class="sp">Sign in</h2><button class="x" data-act="close" aria-label="Close">✕</button></div><p class="mute">Your favourites, your votes and your matches in one place. One account for each person.</p><button class="btn w goog" data-act="google">${GOOGLE}Continue with Google</button>${SB ? "" : `<p class="mute sm">Trial version: Google does not open yet, and your account stays on this phone.</p>`}`;
+  if (!a) return `<div class="row"><h2 class="sp">Sign in</h2><button class="x" data-act="close" aria-label="Close">✕</button></div><p class="mute">Your favourites, your votes and your matches in one place. One account for each person.</p><button class="btn w goog" data-act="google">${GOOGLE}Continue with Google</button>${SB ? PRIVACY : `<p class="mute sm">Trial version: Google does not open yet, and your account stays on this phone.</p>`}`;
   return `<div class="ar" dir="rtl" lang="ar"><div class="row"><h2 class="sp">بياناتك</h2><button class="x" data-act="close" aria-label="إغلاق">✕</button></div><p class="mute">اكتب اسمك الحقيقي ورقم موبايلك، بالعربي أو بالإنجليزي. لو كسبت، الجايزة هتتسلّم للاسم والرقم دول بس، ومش هتقدر تغيّرهم بعدين.</p><label class="f" for="fanname">الاسم بالكامل<input id="fanname" maxlength="40" autocomplete="name" dir="auto"></label><label class="f" for="fanphone">رقم الموبايل<input id="fanphone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" dir="ltr" placeholder="01x xxxx xxxx"></label><p class="note"><b>كل رقم له حساب واحد بس.</b> أي رقم متكرر هيتشال ومش هيدخل على الجوايز. رقمك بيشوفه المنظمين بس.</p><p id="fanerr" class="bad" role="alert"></p><button class="btn y w" data-act="fanok">تأكيد</button></div>`;
 }
 function fanTable() {
