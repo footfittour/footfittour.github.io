@@ -565,6 +565,7 @@ const Cloud = SB && (() => {
   }
   C.saveFan = f => api('/rest/v1/profiles?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: C.user.id, name: f.name, phone: f.ph, teams: f.t || [], players: f.p || [], reminder: f.rem || 0 } });
   C.vote = (id, v) => api('/rest/v1/rpc/cast_vote', { method: 'POST', body: { p_match: id, p_pick: v } });
+  C.tv = (add, remove) => api('/rest/v1/rpc/set_tv', { method: 'POST', body: { p_add: add, p_remove: remove } });
   C.loadVotes = async () => {
     const [n, fans] = await Promise.all([send('/rest/v1/rpc/vote_counts'), api('/rest/v1/rpc/fan_table')]), by = {};
     n.forEach(x => { (by[x.match_id] = by[x.match_id] || [0, 0, 0])[x.pick] = +x.n; });
@@ -792,21 +793,38 @@ const evList = (m, edit) => (m.d.ev || []).map((e, i) => {
    A viewer is either on the score or inside the video, never both: the video runs late, so the score would give the goals away. */
 const tvSet = () => T.S.tv || {};
 const tvOn = () => tvSet().on || (T.S.demo ? Object.fromEntries(T.matches.filter(m => m.court === 1).map(m => [m.id, 1])) : {});
-const isTv = m => !IS_REF && !!tvOn()[m.id];
+const isTv = m => !!tvOn()[m.id];
+// Two courts play at once and there is one camera: choosing a match takes TV away from the other one at that time.
+const tvClash = m => T.matches.filter(x => x !== m && x.state !== "done" && isTv(x) && ((x.night === m.night && x.min === m.min) || (x.state === "live" && m.state === "live")));
+let tvBusy = "", tvErr = "";
+async function tvPick(id) {
+  const m = T.byId[id], off = isTv(m); if (tvBusy) return;
+  const remove = off ? [id] : tvClash(m).map(x => x.id), add = [...(tvSet().on ? [] : Object.keys(tvOn())), ...(off ? [] : [id])].filter(x => !remove.includes(x));
+  tvErr = "";
+  if (!SB) return saveSet(s => { const on = { ...tvOn() }; remove.forEach(x => { delete on[x]; }); add.forEach(x => { on[x] = 1; }); s.tv = { ...(s.tv || {}), on }; });
+  tvBusy = id; render();
+  try { await Cloud.tv(add, remove); await Store.refresh(); if (isTv(T.byId[id]) === off) await Store.refresh(); }
+  catch (e) { tvErr = e.code === "unavailable" ? "Not saved: no connection. Try again." : "Not saved. Sign in again."; }
+  tvBusy = ""; render();
+}
+function tvChoose(m) {
+  const on = isTv(m), other = on ? null : tvClash(m)[0];
+  return `<section class="panel"><div class="row"><b class="sp">FootFit TV</b>${on ? "<span class=\"tvt\">TV</span>" : ""}</div><p class="mute sm">${on ? "Fans see this match as the one on TV." : other ? `On TV at this time: ${esc(sideName(other, 0))} v ${esc(sideName(other, 1))}. Choosing this match replaces it.` : "No match is on TV at this time."}</p><button class="btn w ${on ? "o" : "y"}" data-act="tvpick" data-id="${m.id}" aria-pressed="${on}" ${tvBusy ? "disabled" : ""}>${tvBusy === m.id ? "Saving" : on ? "Remove from FootFit TV" : "Show this match on FootFit TV"}</button>${tvErr ? `<p class="bad" role="alert">${tvErr}</p>` : ""}</section>`;
+}
 const tvNow = () => T.matches.find(m => m.state === 'live' && isTv(m)), tvNext = () => T.matches.filter(m => m.state === 'next' && isTv(m)).sort(byOrder)[0];
 const tvReady = () => !!httpsUrl(tvSet().url) || !!T.S.demo;
 const TVI = '<svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.500v13l11-6.500Z" fill="currentColor"/></svg>';
 const tvBtn = m => m === tvNow() && tvReady() ? `<button class="watch" data-act="tv">${TVI}Watch on FootFit TV</button>` : '';
 const tvTag = m => m.state !== 'done' && isTv(m) ? '<span class="tvt">TV</span>' : '';
 function tvOpen() {
-  const url = httpsUrl(tvSet().url), id = (/(?:youtu\.be\/|[?&]v=|\/live\/|\/embed\/)([\w-]{11})/.exec(url) || [])[1];
+  const url = httpsUrl(tvSet().url), id = (/(?:youtu\.be\/|[?&]v=|\/live\/|\/embed\/)([\w-]{11})/.exec(url) || [])[1], at = +(/[?&](?:t|start)=(\d+)/.exec(url) || [])[1] || 0;
   if (url && (!id || window.claude)) return void window.open(url, '_blank', 'noopener');   // a page inside Claude can't show YouTube
   if (document.querySelector('.tv')) return;
   document.querySelectorAll('.goal').forEach(x => x.remove());
   const el = document.createElement('div');
   el.className = 'tv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'FootFit TV');
   el.innerHTML = `<div class="tvh"><img src="${MARK}" alt=""><b>FootFit <i>TV</i></b><span class="sp"></span><button data-tvx>Back to score</button></div>
-    <div class="scr">${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0" title="FootFit TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>` : '<video src="intro.mp4" muted loop playsinline autoplay></video><span class="trial">Trial video</span>'}</div>
+    <div class="scr">${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${at ? `&start=${at}` : ""}" title="FootFit TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>` : '<video src="intro.mp4" muted loop playsinline autoplay></video><span class="trial">Trial video</span>'}</div>
     <div class="tvi"></div>`;
   // Outside the page itself, so a new goal or card never restarts the video.
   document.body.append(el); document.documentElement.classList.add('tving');
@@ -819,7 +837,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelec
 function tvSync() {
   const box = document.querySelector('.tvi'); if (!box) return;
   const m = tvNow(), n = tvNext(), side = (x, i) => `<div class="side">${sideArt(x, i, 72)}<span>${esc(sideName(x, i))}</span></div>`, by = esc(tvSet().voice || '');
-  const html = (m ? `<div class="tvm">${side(m, 0)}<span class="mute">${esc(matchName(m))}<br>Court ${m.court}</span>${side(m, 1)}</div>${by ? `<p>Commentary: <b>${by}</b></p>` : ''}<p class="mute sm">The score is hidden here, so no goal is given away before you see it.</p>` : '<p>The next match starts soon.</p>')
+  const html = (T.S.demo && tvSet().url ? '<p class="mute sm">Trial video: a real match from another tournament.</p>' : '') + (m ? `<div class="tvm">${side(m, 0)}<span class="mute">${esc(matchName(m))}<br>Court ${m.court}</span>${side(m, 1)}</div>${by ? `<p>Commentary: <b>${by}</b></p>` : ''}<p class="mute sm">The score is hidden here, so no goal is given away before you see it.</p>` : '<p>The next match starts soon.</p>')
     + (n ? `<div class="tvn"><span class="mute sm">Next on FootFit TV, ${esc(time12(n.min))}</span><b>${esc(sideName(n, 0))} v ${esc(sideName(n, 1))}</b></div>` : '') + strip();
   if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
 }
@@ -1391,7 +1409,7 @@ function pReferee() {
   const m = T.byId[refId], d = m.d;
   const head = `<div class="row"><button class="btn o" data-act="refback">Matches</button><span class="sp mute sm">${esc(matchName(m))} · Court ${m.court}</span>${d ? saveNote() : ''}</div>`;
   const score = versus(m, 48);
-  if (!d) return `<div class="ref">${head}<div class="board">${score}</div><h2>What are they wearing?</h2>${kitRows(m)}<button class="gbtn y" data-act="kick" ${kits[0] && kits[1] ? '' : 'disabled'}>Kick off<small>${kits[0] && kits[1] ? `${T.S.matchMin} minutes, one half` : 'Choose both shirt colours first'}</small></button><button class="btn o w" data-act="sheet" data-k="wo">A team did not show up (walkover)</button></div>`;
+  if (!d) return `<div class="ref">${head}<div class="board">${score}</div><h2>What are they wearing?</h2>${kitRows(m)}<button class="gbtn y" data-act="kick" ${kits[0] && kits[1] ? '' : 'disabled'}>Kick off<small>${kits[0] && kits[1] ? `${T.S.matchMin} minutes, one half` : 'Choose both shirt colours first'}</small></button><button class="btn o w" data-act="sheet" data-k="wo">A team did not show up (walkover)</button>${tvChoose(m)}</div>`;
   if (m.state === 'done') return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>Result saved</h3><p>If something is wrong, reopen the match and fix it.</p></div>${shootout(m)}${motmText(m)}${cleanText(m)}<button class="btn y w" data-act="refback">Next match</button><button class="btn o w" data-act="reopen">${armed === 'reopen' ? 'Press again to confirm' : 'Reopen match'}</button></div>`;
   if (d.dev !== Store.DEV) return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>This match is open on another phone</h3><p>If you are taking over as referee, continue here. The other phone will stop.</p></div><button class="btn y w" data-act="take">Continue on this phone</button></div>`;
   if (d.pen) {
@@ -1411,7 +1429,7 @@ function pReferee() {
     ${activeSus(d).map(e => `<div class="sus"><span>${esc(evName(e))} is off</span><span class="num" data-sus="${m.id}|${e.t}"></span></div>`).join('')}
     <div class="pads">${pad(0)}${pad(1)}</div>
     <div class="pads"><button class="btn o" data-act="undo" ${d.ev.length ? '' : 'disabled'}>Undo last</button><button class="btn y" data-act="sheet" data-k="end">End match</button></div>
-    ${d.ev.length ? `<div>${evList(m, true)}</div>` : '<button class="btn o w" data-act="sheet" data-k="wo">Walkover</button>'}<button class="btn o w" data-act="kitsheet">Change shirt colours</button></div>`;
+    ${d.ev.length ? `<div>${evList(m, true)}</div>` : '<button class="btn o w" data-act="sheet" data-k="wo">Walkover</button>'}<button class="btn o w" data-act="kitsheet">Change shirt colours</button>${tvChoose(m)}</div>`;
 }
 
 /* ---------- organiser page ---------- */
@@ -1547,7 +1565,7 @@ const ACT = {
   login: () => login(),
   logout: () => { if (SB) Cloud.out(); setRef(''); render(); scrollTo(0, 0); },
   kick: () => saveRef({ st: 'live', clk: { run: true, at: Date.now(), acc: 0 }, ev: [], kit: [...kits], start: Date.now() }),
-  tv: () => tvOpen(), tvpick: b => { const on = { ...tvOn() }; if (on[b.id]) delete on[b.id]; else on[b.id] = 1; saveSet(s => { s.tv = { ...(s.tv || {}), on }; }); },
+  tv: () => tvOpen(), tvpick: b => tvPick(b.id),
   intro: () => intro(), fav: b => toggleFav(b.k, b.id), mytab: b => { myTab = b.id; render(); }, settings: () => show({ t: 'settings' }), remind: b => { const f = fan(); if (f) { f.rem = +b.v; setFan(f); render(); } },
   vote: b => castVote(b.id, +b.v), signin: () => show({ t: 'signin' }), google: () => { if (SB) return fanGoogle(); show({ t: 'signin', a: 1 }); document.getElementById('fanname').focus(); }, fanok: () => fanSignIn(), fanout: () => { if (SB) { Cloud.out().then(render); Store.role(); show(null); } else if (arm('fanout')) { setFan(null); show(null); } },
   kitsheet: () => show({ t: 'kit' }),
