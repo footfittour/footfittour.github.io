@@ -1,0 +1,1646 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>FootFit Referee</title>
+<meta name="claude:search" content="FootFit Referee, the scoring app for the Ramadan 2027 football tournament. Referees sign in, choose their match, run the clock and record goals, warnings and suspensions. Black and yellow FootFit look. Also known as: league manager, live score, Ramadan cup, football tournament.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Readex+Pro:wght@400;600;700&display=swap">
+<style>
+/* Layout: one phone-width column that opens into a grid; true black, hairline edges, yellow only for what matters now; the goal moment is the one full yellow screen. */
+:root{
+  color-scheme:dark;
+  --coal:#000; --pitch:#000; --card:#0b0b0b; --line:#2a2a2a; --ink:#fff; --mute:#a3a3a3;
+  --sun:#f2cc0c; --dark:#000; --red:#ff6b57; --green:#6fd08c;
+  --display:"Archivo","Readex Pro","Segoe UI",sans-serif; --body:"Archivo","Readex Pro","Segoe UI",sans-serif;
+  --r:10px;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--pitch);color:var(--ink);font:400 15px/1.6 var(--body);-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0;text-align:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:800;font-stretch:118%;line-height:1.15;text-wrap:balance}
+h2{font-size:23px} h3{font-size:17px}
+.fix,.tbl,.team,.rank,.panel,.board{border:1px solid var(--line)}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.mute{color:var(--mute)} .sm{font-size:13px} .row{display:flex;align-items:center;gap:10px} .sp{flex:1;min-width:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+main.wrap{padding:18px 16px 110px;display:grid;gap:18px}
+main>*{min-width:0}
+
+.top{background:var(--coal);position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top .wrap{display:flex;align-items:center;gap:12px;height:64px}
+.top img{height:34px;display:block} .top .word{height:24px}
+.top .t{border-inline-start:1px solid var(--line);padding-inline-start:12px;font:700 15px/1.2 var(--display)}
+.info{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font:800 20px/1 var(--display);text-align:center}
+.demo{background:var(--card);color:var(--sun);font-size:13px;text-align:center;padding:6px 16px}
+.warn{background:var(--red);color:var(--dark);font-weight:600;font-size:14px;text-align:center;padding:8px 16px}
+
+.nav{position:fixed;inset:auto 0 0;z-index:20;background:var(--coal);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav .wrap{display:grid;grid-template-columns:repeat(6,1fr);padding:0 4px}
+.nav button{height:64px;display:grid;justify-items:center;align-content:center;gap:3px;font:600 12px/1 var(--body);color:var(--mute);position:relative}
+.nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.nav .on{color:var(--sun)} .nav .on::before{content:"";position:absolute;top:0;left:calc(50% - 17px);width:34px;height:5px;border-radius:0 0 6px 6px;background:var(--sun)}
+.dot{position:absolute;top:11px;left:calc(50% + 11px);width:9px;height:9px;border-radius:50%;background:var(--red)}
+
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-bottom:1px solid var(--line)}
+.seg button{min-height:46px;border-bottom:3px solid transparent;text-align:center;font:600 13.5px/1.2 var(--body);color:var(--mute);padding:4px 2px}
+.seg .on{border-color:var(--sun);color:var(--ink)}
+
+.crest{flex:none;display:block} .crest text{font-family:var(--display);font-weight:800;font-stretch:75%;letter-spacing:-.5px}
+img.crest{object-fit:contain}
+.face{flex:none;display:block;object-fit:cover;border-radius:14px;background:var(--card)}
+
+/* live */
+.lives{display:grid;gap:16px}
+.live{background:var(--card);border:1px solid var(--sun);border-radius:14px;padding:16px 16px 18px;position:relative;overflow:hidden;align-self:start}
+.live>*{position:relative} .live>.mark{position:absolute;right:-34px;bottom:-44px;width:210px;opacity:.1;pointer-events:none;display:none}
+.live .meta{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
+.clock{background:var(--sun);color:var(--dark);border-radius:999px;padding:5px 14px;font:800 20px/1.2 var(--display);min-width:84px;text-align:center}
+.clock.late{background:var(--red)}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:14px 0 8px}
+.vs .side{display:grid;justify-items:center;gap:8px;text-align:center;font:700 17px/1.15 var(--display);font-stretch:90%;min-width:0;overflow-wrap:anywhere}
+.big{display:flex;gap:10px;align-items:center;font:800 84px/.95 var(--display);font-stretch:80%;font-variant-numeric:tabular-nums} .big i{font-style:normal;font-size:38px;opacity:.55}
+.goals{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13.5px;line-height:1.7;position:relative}
+.goals>div:last-child{text-align:end}
+.chip{display:inline-flex;gap:6px;align-items:center;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:600;border:1px solid var(--line);color:var(--ink)}
+.chip.red{background:var(--red);color:var(--dark)}
+
+/* fixtures */
+.fix{background:var(--card);border-radius:var(--r);padding:12px 14px;display:grid;gap:9px;width:100%;align-content:start}
+.fix .meta{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:13px}
+.fix .t{display:flex;align-items:center;gap:10px;font-weight:600;min-height:32px;min-width:0}
+.fix .t .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.fix .t b{font:800 23px/1 var(--display)} .fix .lost{color:var(--mute)}
+.fix .tbd{color:var(--mute);font-weight:400}
+.fix.on{border-color:var(--sun)}
+.fix:disabled{cursor:default;opacity:.6}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.empty{border:2px dashed var(--line);border-radius:var(--r);padding:26px 20px;text-align:center;color:var(--mute)}
+
+/* tables */
+.tbl{background:var(--card);border-radius:var(--r);padding:14px 14px 6px;min-width:0}
+.tbl table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl th{font-weight:400;font-size:12.5px;color:var(--mute);padding:6px 3px;text-align:center}
+.tbl td{padding:8px 3px;text-align:center;border-top:1px solid var(--line)}
+.tbl .n{text-align:start} .tbl td.n button{display:flex;align-items:center;gap:9px;font-weight:600;line-height:1.25;min-height:36px;width:100%}
+.tbl .p{font:800 19px/1 var(--display)}
+.pos{width:26px;height:26px;border-radius:9px;display:inline-grid;place-items:center;font:800 14px/1 var(--display);border:2px solid transparent;color:var(--mute);flex:none}
+.pos.q{background:var(--sun);color:var(--dark)} .pos.m{border:2px dashed var(--sun);color:var(--sun)}
+.gname{font:800 24px/1 var(--display)} .gname b{color:var(--sun);font-size:32px;margin-inline-start:6px}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--mute);align-items:center} .key span{display:flex;gap:7px;align-items:center}
+details summary{cursor:pointer;color:var(--sun);font-weight:600;font-size:14px;padding:10px 0;list-style:none} details summary::-webkit-details-marker{display:none}
+.mini{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:7px 0;min-height:44px;border-top:1px solid var(--line);font-size:14px;width:100%} .mini>:last-child{text-align:end}
+
+/* schedule */
+.slot{display:grid;grid-template-columns:78px 1fr;gap:10px;align-items:start} .slot time{font:800 18px/1.2 var(--display);padding-top:12px}
+.two{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+
+/* teams, squad, scorers */
+.teams{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
+.team{background:var(--card);border-radius:var(--r);padding:16px 10px;display:grid;justify-items:center;gap:8px;text-align:center;font:700 16px/1.2 var(--display);align-content:start}
+.team.add{background:none;border:2px dashed var(--line);align-content:center;min-height:130px}
+.squad{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.pl{display:grid;justify-items:center;gap:5px;text-align:center;font-size:13.5px;line-height:1.3;font-weight:600} .pl .mute{font-weight:400}
+.rank{background:var(--card);border-radius:var(--r);padding:4px 14px} .rank .row{padding:10px 0;border-top:1px solid var(--line)} .rank .row:first-child{border:0}
+.rank .g{font:800 26px/1 var(--display);color:var(--sun)}
+.boot{background:var(--card);border:1px solid var(--sun);border-radius:14px;padding:18px;display:flex;align-items:center;gap:16px} .boot .g{font:800 60px/.9 var(--display);color:var(--sun)} .boot h2{font-size:24px}
+.cup{background:var(--card);border:1px solid var(--sun);border-radius:14px;padding:26px 18px;display:grid;justify-items:center;gap:10px;text-align:center} .cup h2{font-size:32px;color:var(--sun)}
+
+/* sheet */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--coal);border:1px solid var(--line);width:100%;max-width:640px;max-height:88%;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px calc(28px + env(safe-area-inset-bottom));display:grid;gap:16px;align-content:start}
+.sheet>*{min-width:0}
+.x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:18px;flex:none;text-align:center}
+.rules{padding-inline-start:20px;display:grid;gap:8px} .rules li::marker{color:var(--sun)}
+.ev{display:grid;grid-template-columns:46px 1fr auto;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+@media(min-width:700px){.veil{align-items:center}.sheet{border-radius:16px}}
+
+/* goal moment */
+.goal{position:fixed;inset:0;z-index:60;background:var(--sun);color:var(--dark);display:grid;align-content:center;justify-items:center;gap:12px;text-align:center;animation:wipe 3s both}
+.goal h1{font-size:clamp(70px,22vw,200px);line-height:1}
+@keyframes wipe{0%{clip-path:circle(0 at 50% 60%)}14%,84%{clip-path:circle(150% at 50% 60%)}100%{clip-path:circle(0 at 50% 60%)}}
+
+/* buttons, forms */
+.btn{background:#1a1a1a;border-radius:8px;min-height:48px;padding:8px 14px;font-weight:600;line-height:1.3;text-align:center;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.y{background:var(--sun);color:var(--dark)} .btn.r{background:var(--red);color:var(--dark)} .btn.v{background:var(--green);color:var(--dark)} .btn.o{background:none;border:2px solid var(--line)} .btn.w{width:100%}
+.btn:disabled{opacity:.4;cursor:default}
+input:not([type=color]):not([type=file]),select{background:var(--pitch);border:1.5px solid var(--line);border-radius:12px;height:46px;padding:0 12px;width:100%;min-width:0;font-size:16px}
+input[type=color]{width:64px;height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--pitch);padding:4px}
+label.f{display:grid;gap:5px;font-size:13px;color:var(--mute)} label.f input,label.f select{color:var(--ink)}
+.form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.pe{display:grid;grid-template-columns:48px 46px 1fr 38px 38px;gap:6px;align-items:center}
+.up{cursor:pointer;position:relative} .up input{position:absolute;opacity:0;width:1px;height:1px} .up:focus-within{outline:3px solid var(--sun);border-radius:14px}
+.cap{height:46px;border-radius:12px;border:1.5px solid var(--line);text-align:center;font:800 14px/1 var(--display);color:var(--mute)} .cap.on{background:var(--sun);color:var(--dark);border-color:var(--sun)}
+.panel{background:var(--coal);border-radius:var(--r);padding:16px;display:grid;gap:14px} .panel>*{min-width:0}
+.slots{display:grid;gap:7px;align-content:start}
+
+/* referee */
+.login{display:grid;gap:16px;width:100%;max-width:360px;margin:auto;padding:24px 0} .login>img{height:64px;justify-self:center} .login .word{height:30px} .login h1{font-size:26px;text-align:center;margin-bottom:8px} .bad{color:var(--red);min-height:24px}
+.ref{min-height:100%;display:flex;flex-direction:column;gap:12px;max-width:620px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))}
+.board{background:var(--card);border-radius:14px;padding:12px 14px 16px;position:sticky;top:8px;z-index:5}
+.board .vs{margin:8px 0 0} .board .side{font-size:15px} .board .big{font-size:66px;gap:8px}
+.time{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+.time .c{font:800 54px/1 var(--display);color:var(--sun);text-align:left} .time .c.late{color:var(--red)}
+.time .btn{min-width:124px}
+.bar{height:4px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px} .bar i{display:block;height:100%;background:var(--sun);width:0}
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pad{display:grid;gap:8px;align-content:start}
+.gbtn{border-radius:14px;min-height:140px;display:grid;align-content:center;justify-items:center;text-align:center;font:800 42px/1.1 var(--display);width:100%;box-shadow:inset 0 0 0 3px rgba(255,255,255,.22)} .gbtn small{font:600 14px/1.3 var(--body);padding:0 8px}
+.gbtn.y{background:var(--sun);color:var(--dark)}
+.gbtn:active{transform:scale(.97)}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.pick button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 6px;display:grid;justify-items:center;gap:6px;text-align:center;font-size:13.5px;font-weight:600;line-height:1.25;align-content:start}
+.pens{display:flex;gap:6px;flex-wrap:wrap;min-height:26px} .pens i{width:22px;height:22px;border-radius:50%;border:3px solid var(--line)} .pens .in{background:var(--green);border-color:var(--green)} .pens .out{background:var(--red);border-color:var(--red)}
+.sus{display:flex;justify-content:space-between;background:var(--red);color:var(--dark);font-weight:700;border-radius:14px;padding:9px 14px}
+@media(prefers-reduced-motion:reduce){.goal{animation:none}.gbtn:active{transform:none}}
+@media(min-width:900px){.lives{grid-template-columns:repeat(auto-fit,minmax(400px,1fr))}}
+@media(max-width:400px){.top .wrap{gap:8px}.top img{height:30px}.top .word{height:19px}.top .t{padding-inline-start:8px;font-size:14px}.seg button{font-size:12.5px}.big{font-size:62px;gap:6px}.live .side{font-size:15px}.tbl{padding-inline:10px}}
+
+/* icons, live tables */
+.ic{flex:none;vertical-align:-3px}
+.tag{background:var(--red);color:#000;font:800 12px/1 var(--body);border-radius:4px;padding:5px 7px}
+.mv{font-style:normal;font-size:11px;margin-inline-start:6px} .mv.up{color:var(--green)} .mv.dn{color:var(--red)}
+.lv .p,.lv .num{color:var(--sun)}
+article.live{cursor:pointer}
+.live .more{display:flex;gap:10px;margin-top:14px;border-top:1px solid var(--line);padding-top:4px} .live .more>*{flex:1;min-height:44px;display:grid;place-items:center;font-weight:600;color:var(--sun);text-decoration:none;text-align:center}
+.mid{text-align:center;font-weight:700}
+
+/* match page */
+.hero .vs .side{font-size:17px}
+.video{position:relative;display:block;width:100%;max-width:720px;margin:0 auto;aspect-ratio:16/9;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);color:#fff;text-decoration:none} .video>img,.video iframe{width:100%;height:100%;object-fit:cover;border:0;display:block;opacity:.75} .video iframe{opacity:1}
+.play{position:absolute;inset:0;margin:auto;width:68px;height:68px;border-radius:50%;background:var(--sun)} .play::after{content:"";position:absolute;left:27px;top:20px;border-left:22px solid #000;border-block:14px solid transparent}
+.cam .tag{margin-inline-end:6px} .cam{position:absolute;left:12px;top:12px;font-weight:600;font-size:14px} .vt{position:absolute;inset:auto 0 12px;text-align:center}
+.fact{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px} .fact.gold{border-color:var(--sun)} .fact.gold .sm:first-child{color:var(--sun);font-weight:600}
+.tl{list-style:none;padding:0;position:relative;display:grid;gap:6px} .tl::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)}
+.tl li{position:relative;display:grid;grid-template-columns:1fr 62px 1fr;align-items:center;min-height:52px} .tl .mi{grid-column:2;grid-row:1;background:var(--pitch);border:1px solid var(--line);border-radius:10px;display:grid;justify-items:center;gap:1px;padding:5px 0;font-size:13px;line-height:1.2}
+.tl .tx{grid-row:1;padding:0 10px;min-width:0;line-height:1.35} .tl .s0 .tx{grid-column:1;text-align:right} .tl .s1 .tx{grid-column:3} .rs{white-space:nowrap;color:var(--sun);font-weight:800}
+.tl .edge{display:block;min-height:0;text-align:center;color:var(--mute);font-size:13px} .tl .edge::before{content:none} li.edge{background:var(--pitch);width:max-content;margin:0 auto;padding:4px 10px}
+.squads{display:grid;grid-template-columns:1fr 1fr;gap:16px} .squads h3{font-size:14px;font-stretch:90%;min-height:44px;margin-bottom:6px} .sq{display:grid;grid-template-columns:26px 1fr;gap:6px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+
+/* sponsors */
+.spl{display:block;max-width:100%;max-height:100%;object-fit:contain} .spl.tile{background:#fff;border-radius:6px;padding:4px}
+.by{display:flex;align-items:center;justify-content:center;gap:14px;height:36px;color:var(--mute);font-size:13px} .by [data-by]{height:30px;width:110px;display:flex;align-items:center;color:var(--ink)}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;align-items:center;border-block:1px solid var(--line);padding:16px 6px} .strip>span{height:32px;display:grid;place-items:center;grid-template-rows:100%}
+.gby{display:grid;justify-items:center;gap:8px;margin-top:22px;font-weight:600} .gby .spl{height:48px;filter:brightness(0)}
+.spage{display:grid;grid-template-columns:1fr 1fr;gap:12px} .spage>:not(.empty){background:var(--card);border:1px solid var(--line);border-radius:var(--r);height:150px;display:grid;grid-template-rows:64px auto;place-items:center;align-content:center;gap:12px;padding:16px;text-decoration:none;color:inherit;text-align:center}
+
+/* more, gallery, about */
+.door{display:grid;gap:6px;min-height:104px;align-content:center;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card) center/cover;color:var(--mute)} .door h2{color:var(--ink)} .doors{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:center;max-width:420px;padding-top:6px} .doors .spl{height:24px}
+.album{display:grid;gap:10px;border-bottom:1px solid var(--line);padding-bottom:16px} .thumbs{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:88px 88px;gap:6px;border-radius:14px;overflow:hidden} .thumbs img{width:100%;height:100%;object-fit:cover} .thumbs img:first-child{grid-row:span 2}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px} .photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block} .photos.sm4{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))} .photos button{position:relative} .photos button>span{position:absolute;right:4px;top:4px;background:#000;border-radius:6px;padding:2px 7px;font-size:12px}
+.shot{width:100%;border-radius:10px}
+.about{display:grid;justify-items:center;gap:14px;text-align:center;padding:14px 8px;font-size:16px} .about>img{height:76px} .about .word{height:34px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid var(--line);padding:14px 0;text-align:center;color:var(--mute)} .nums b{display:block;font:800 38px/1.1 var(--display);color:var(--sun)}
+.mrow{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px} .spup{height:58px;border:1px dashed var(--line);border-radius:10px;display:grid;place-items:center;grid-template-rows:100%;padding:8px}
+textarea{font:inherit;color:var(--ink);background:var(--pitch);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;resize:vertical;font-size:16px}
+a.btn{text-decoration:none;color:inherit} a.btn.y{color:#000}
+@media(max-width:400px){.nav button{font-size:11.500px}}
+
+/* penalties */
+.btn.tall{min-height:84px;font-size:20px}
+.so{display:grid;grid-template-columns:24px 1fr 1fr;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:6px 14px} .so>*{border-top:1px solid var(--line);min-height:44px;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 0;line-height:1.25} .so>:nth-child(-n+3){border:0}
+
+/* Live page cards: yellow for a match in play, dark for the next one; each card's lip sits in a notch of the card below */
+.lives{gap:8px}
+.live{background:var(--sun);color:#000;border:0;border-radius:30px;padding:18px 18px 20px;overflow:visible}
+.live.soon{background:#191919;color:var(--ink)}
+.live .meta{font-size:15px} .live .meta h3{font-size:19px;font-stretch:100%}
+.pill{background:#000;color:#fff;border-radius:99px;padding:8px 15px;font:700 14px/1.2 var(--body);font-variant-numeric:tabular-nums} .pill .num{color:var(--sun);margin-inline-start:4px} .pill .late{color:var(--red)} .soon .pill{background:#2c2c2c}
+.live .vs{align-items:start;margin:18px 0 0;grid-template-columns:1fr auto 1fr} .live .side{gap:10px;font-size:16px;line-height:1.15}
+.ctr{display:grid;justify-items:center;gap:4px;font-weight:600;font-size:13px;min-height:92px;align-content:center;white-space:nowrap} .ctr .big{font-size:58px;gap:6px} .ctr .big i{font-size:32px;opacity:1} .ko{font:800 22px/1.3 var(--display);font-stretch:90%} .ctr span:empty{display:none}
+.live .goals{border-color:rgba(0,0,0,.18);color:#000}
+.offs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px} .offs>span{display:flex;align-items:center;gap:6px;background:#000;color:#fff;border-radius:99px;padding:6px 12px;font-weight:600;font-size:13px}
+.live .more{border:0;padding:0;margin-top:16px} .live .more>*{border:2px solid #000;border-radius:99px;color:#000;font-weight:700} .live .more>a{background:#000;color:#fff}
+@media(max-width:899px){
+  .live:not(:last-child)::after,.live+.live::before{content:"";position:absolute;left:50%;transform:translateX(-50%);-webkit-mask:var(--lip) center/100% 100% no-repeat;mask:var(--lip) center/100% 100% no-repeat}
+  .live:not(:last-child)::after{top:calc(100% - 1px);width:112px;height:19px;background:var(--sun);z-index:2}
+  .live+.live::before{top:-1px;width:136px;height:20px;background:#000;z-index:1}
+  .live:not(:last-child){padding-bottom:16px}
+}
+.live{--lip:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 20' preserveAspectRatio='none'%3E%3Cpath d='M0 0C30 0 32 20 60 20S90 0 120 0Z'/%3E%3C/svg%3E")}
+.live .goals{margin-top:16px}
+.live.hero::after{display:none}
+.hero .clock{background:#000;color:var(--sun)} .hero .clock.late{color:var(--red)} .hero .bar{background:rgba(0,0,0,.2);margin-top:18px} .hero .bar i{background:#000} .hero .big i{opacity:1}
+@media(min-width:900px){.lives{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}}
+
+/* team badges */
+:root{--disc:#fff;--mark:#000} .live:not(.soon),.goal{--disc:#000;--mark:#fff}
+.crest .disc{fill:var(--disc)} .crest .cut{stroke:var(--mark);stroke-width:4} .crest .lt{fill:var(--mark);font-weight:900;font-stretch:88%;letter-spacing:-1px} .crest .lt.w{font-stretch:96%}
+.crest .disc{stroke:#fff;stroke-opacity:.35;stroke-width:1.500}
+/* shirts */
+.shirt{flex:none;background:none;border-radius:0;display:block} .shirt text{font-family:var(--display);font-weight:900} .shirt .wm{font-style:italic;font-stretch:100%} .shirt .no{font-stretch:85%}
+.kr{display:grid;gap:8px} .kr>div{display:grid;grid-template-columns:repeat(4,1fr);gap:8px} .kr button{display:grid;justify-items:center;gap:4px;padding:10px 4px 8px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-weight:600;font-size:13px} .kr button.on{border-color:var(--sun);color:var(--sun)}
+.same{background:var(--red);color:#000;font-weight:700;border-radius:10px;padding:10px 14px} .gbtn:disabled{opacity:.45;cursor:default}
+
+/* Live cards in 3D: a pitch in perspective, shirts standing on it, raised score */
+.live{background:linear-gradient(180deg,#ffe13d 0,#f2cc0c 42%,#dcb606 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.14)}
+.live.soon{background:linear-gradient(180deg,#2b2b2b 0,#191919 45%,#101010 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.live:not(:last-child)::after{background:#d8b205}
+.live .vs{position:relative;isolation:isolate;margin-top:12px;padding-bottom:6px}
+.live .vs::before{content:"";position:absolute;z-index:-1;left:9%;right:9%;top:26px;bottom:-30px;transform:perspective(300px) rotateX(52deg);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='none' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M0 0h25v120H0ZM50 0h25v120H50ZM100 0h25v120h-25ZM150 0h25v120h-25Z' fill='%23000' fill-opacity='.18' stroke='none'/%3E%3Cpath d='M1 1h198v118H1ZM100 1v118M1 30h30v60H1M199 30h-30v60h30'/%3E%3Cellipse cx='100' cy='60' rx='24' ry='24'/%3E%3C/svg%3E") center/100% 100%;opacity:.2}
+.live.soon .vs::before{filter:invert(1);opacity:.13}
+.live .side{position:relative;gap:12px}
+.live .side::before{content:"";position:absolute;z-index:-1;left:50%;top:0;width:92px;height:16px;margin:106px 0 0 -46px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),transparent)}
+.live.soon .side::before{margin-top:80px}
+.live .shirt{margin:0 -8px;filter:drop-shadow(3px 7px 5px rgba(0,0,0,.35));animation:sway 7s ease-in-out infinite} .live .side:last-child .shirt{animation-name:sway2}
+@keyframes sway{0%,100%{transform:perspective(420px) rotateY(20deg)}50%{transform:perspective(420px) rotateY(-10deg) translateY(-4px)}}
+@keyframes sway2{0%,100%{transform:perspective(420px) rotateY(-20deg)}50%{transform:perspective(420px) rotateY(10deg) translateY(-4px)}}
+.live .crest{filter:drop-shadow(0 1px 0 #cfcfcf) drop-shadow(0 2px 0 #a8a8a8) drop-shadow(0 2px 0 #7d7d7d) drop-shadow(0 8px 7px rgba(0,0,0,.6))}
+.live .ctr{min-height:116px} .live.soon .ctr{min-height:84px}
+.live .big span{text-shadow:0 1px 0 #5a4a00,0 2px 0 #4d3f00,0 3px 0 #403500,0 4px 0 #332a00,0 9px 9px rgba(0,0,0,.35)} .live.soon .big span{text-shadow:0 1px 0 #bbb,0 2px 0 #999,0 3px 0 #777,0 4px 0 #555,0 9px 9px #000}
+.pill{box-shadow:0 3px 0 rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+.live .more>*{box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.goal .shirt{filter:drop-shadow(6px 14px 10px rgba(0,0,0,.35));animation:spin3 1.1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes spin3{from{transform:perspective(600px) rotateY(-200deg) scale(.4)}to{transform:perspective(600px) rotateY(-12deg)}}
+@media(prefers-reduced-motion:reduce){.live .shirt,.goal .shirt{animation:none}}
+
+/* opening */
+.brand{display:flex;align-items:center;gap:8px;min-height:44px}
+.intro{position:fixed;inset:0;z-index:100;background:#000;overflow:hidden;cursor:pointer;transition:opacity .3s} .intro.out{opacity:0;pointer-events:none}
+.intro video,.intro>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover} .intro>img{opacity:0} .intro.still>img{opacity:1;transition:opacity .4s} @media(min-aspect-ratio:9/16){.intro video,.intro>img{object-fit:contain}}
+.intro>button{position:absolute;right:16px;top:16px;min-height:44px;padding:0 18px;border-radius:99px;background:rgba(0,0,0,.45);color:#fff;font-weight:600;border:1px solid rgba(255,255,255,.35)}
+.intro .over{position:absolute;top:0;bottom:0;left:50%;width:min(100vw,56.25vh);transform:translateX(-50%);opacity:0} .intro.last .over{opacity:1}
+.intro .ttl{position:absolute;left:0;right:0;top:13%;text-align:center;font:800 min(7.200vw,4.050vh)/1.12 var(--display);font-stretch:118%;color:#fff} .intro .ttl b{color:var(--sun)}
+.intro .sps{position:absolute;left:8%;right:8%;bottom:6%;display:grid;grid-template-columns:1fr 1fr;gap:3vh 12%;place-items:center} .intro .sps .spl{width:100%;height:6vh;max-height:none;max-width:none;object-fit:contain}
+.intro.last .ttl{animation:i-slam .4s cubic-bezier(.2,.9,.3,1) both} .intro.last .spl{animation:i-up .45s .25s cubic-bezier(.2,.8,.2,1) both} .intro.last .spl:nth-child(2){animation-delay:.35s} .intro.last .spl:nth-child(3){animation-delay:.45s} .intro.last .spl:nth-child(4){animation-delay:.55s}
+@keyframes i-slam{from{opacity:0;transform:scale(1.500)}} @keyframes i-up{from{opacity:0;transform:translateY(20px)}}
+
+/* fan votes */
+.vote{display:grid;gap:8px;font-size:14px} .vote p{display:flex;justify-content:space-between;gap:10px;font-weight:700} .vote p span{font-weight:500;opacity:.75;text-align:end} .vote small{font-size:13px;opacity:.75}
+.vote .opts{display:flex;gap:6px} .vote .opts>*{position:relative;flex:1 1 0;min-width:0;min-height:48px;padding:6px 8px;border-radius:12px;background:#242424;color:#fff;font-weight:600;line-height:1.15;text-align:center;overflow:hidden}
+.vote .res{display:grid;align-content:center;gap:2px;border:2px solid transparent} .vote .res i{position:absolute;inset:auto auto 0 0;height:4px;background:#fff} .vote .res{padding-bottom:10px} .vote .res{padding-inline:3px} .vote .res span{font-size:12.5px;letter-spacing:-.02em;overflow-wrap:anywhere} .vote .res b{font-size:17px}
+.vote .res.me{border-color:var(--sun)} .vote .res.me i{background:var(--sun)}
+.fv{display:grid;align-content:start;background:var(--card);border:1px solid var(--line);border-radius:var(--r)} .fv .fix{border:0} .fv .vote{padding:4px 14px 14px}
+.live .vote{margin-top:16px} .live:not(.soon) .vote .opts>*{background:#000} .live:not(.soon) .vote .res.me{border-color:#fff}
+.goog{display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#1f1f1f} .bad{color:var(--red);min-height:1.300em;font-size:14px} .rank .mine{background:#1c1a08}
+
+/* favourites */
+.mine{display:grid;gap:8px} .lnk{min-height:44px;padding:0 4px;color:var(--sun);font-weight:600}
+.nx{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);text-align:start} .nx.on{border-color:var(--sun)} .nx.add{color:var(--sun)} .nx.add b{color:#fff}
+.nx small,.fp small{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px} .nx b{font-weight:700;line-height:1.25} .nx b i{font-style:normal;font-weight:400;color:var(--mute)}
+.nx .w{flex:none;width:84px;white-space:nowrap} .nx .w b{font-size:17px} .nx.on .w b,.nx.on .w small{color:var(--sun)}
+.fp{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)} .fp .row{text-align:start;min-width:0}
+.star{display:flex;align-items:center;justify-content:center;gap:10px} .pl{position:relative;align-content:start} .pl>i{position:absolute;top:0;right:calc(50% - 50px);width:32px;height:32px;border-radius:50%;background:#000;display:grid;place-items:center}
+.me{display:flex;align-items:center;gap:14px} .me h1{font-size:24px;line-height:1.15;overflow-wrap:anywhere} .av{width:56px;height:56px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--sun);color:#000;font:800 20px/1 var(--display)}
+.nx .yv{color:#fff;font-weight:600} .nx .yv.ok{color:#6fd08c} .nx .yv.no{color:var(--red)} .empty .btn{margin-top:12px}
+
+/* FootFit TV */
+.tvt{display:inline-block;margin-inline-start:4px;vertical-align:middle;padding:3px 7px;border-radius:6px;background:#e5261f;color:#fff;font:800 12px/1 var(--display);letter-spacing:.04em}
+.watch{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;margin-top:16px;border-radius:14px;background:#e5261f;color:#fff;font-weight:700;font-size:16px}
+.tving{overflow:hidden} .tv{position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column;overflow-y:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.tvh{display:flex;align-items:center;gap:10px;padding:10px 16px} .tvh img{width:30px;height:30px} .tvh b{font:800 19px/1 var(--display)} .tvh i{font-style:normal;color:var(--sun)} .tvh button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);font-weight:600}
+.scr{position:relative;flex:none;width:100%;max-width:calc((100vh - 230px)*16/9);margin:0 auto;aspect-ratio:16/9;background:#0a0a0a} .scr iframe,.scr video{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover} .scr .trial{position:absolute;left:12px;top:12px;padding:5px 10px;border-radius:8px;background:rgba(0,0,0,.7);font-size:13px;font-weight:600}
+.tvi{display:grid;gap:14px;width:100%;max-width:760px;margin:0 auto;padding:18px 16px;text-align:center} .tvm{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;font-size:14px} .tvm .side{display:grid;justify-items:center;gap:8px;font-weight:700;font-size:16px;line-height:1.2} .tvn{display:grid;gap:4px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+@media(orientation:landscape) and (max-height:520px){.scr{max-width:none;width:auto;height:100vh;height:100dvh} .tvh{position:absolute;right:0;top:0;z-index:2} .tvh img,.tvh b{display:none} .tvh button{background:rgba(0,0,0,.6)}}
+
+</style>
+</head>
+<body>
+<div id="app"></div><div id="over"></div>
+<script>
+const SB = {"url": "https://hhymuthhxfwkjawqsjle.supabase.co", "key": "sb_publishable_3h2Q2jRW4Ln5oLeV7LuneQ_gK--e_FE", "staff": "staff.footfit.invalid", "poll": 5000}, IS_REF = true, TRIAL_USERS = {}, TRIAL_DATA = null;
+const MARK = 'data:image/webp;base64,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', WORD = 'data:image/webp;base64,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', WORDK = 'data:image/webp;base64,UklGRuAUAABXRUJQVlA4TNMUAAAvo4EYEAbLkSSJkSQp/7QYl4NOBBJ9M3u/xFgHBQAAFCbRbYyVjBgh3WXQpcAr8TQW3fUStm/XK6XU0/Ag3TC6wVZ8pbtbGukc65uAc5vj6HGNeMr4QhdDjDHJLHPnsMgyc4dpJplg+DBALx200sIXPtJEHdVUUvpRSAF5ZJHBv9iBAfw3jyR+VDELA7gv+aD/i0ODTNaBm2P03xsCxLEP3J7r/z5lr2T16tbHjWxy05vV3Ba2+LIFzT3NaHrf9r8mNq6RDWtIX/Z5H/V+75xeb0D96/PVrcblnyni18GAIeALuf2PU95e7H/t7Fbhtp2pyZ3y90JDW9lv/dmW1ja6jpX4RXBmF/hGbvzT9GT/7Wzh3u0ubqmSjepc4c9db141fwvsOQS+Ev9/mAo0qluFu/eg0it173zhevcaXMyvgDZbwHfi8+9S044W7l96FRf6qszC2y0r4ReAi27gfwwN6GHhC0ut/E+9/022sOj3EQj8j6G3yih8Y8mV/aFGPRr5+vB1SLP5Gtz/fkBBQARZFFFAEl7Y96ptaYWv7F6lrnqsXYWz3emJtxEGfC0efzMg4UMXX/6lln7m+c02u+ywwRKjNBCGNcRtKt+Vwnd294e6FU435WXwMPMefP5mMGAJBvAu07xBbI8iW174riLbPNaVHh8oqgKVqVLVq1WNKle2fBtwBfhPgh1wkgUctqhFmW/pViUuKtqtsa/Wa8VUqY4NbnV7Ot+d0gq/r/TTX21rah0r9BCpL8LrbwaHkQMZqw2K7PvCt3az4hc1LWuur9bq1/3C211qTCWfAM3gi3D6m8Fx5jAC93PVKvVt/eubb85anxZOdr4XHkCBvRdh8TeD69DB7blGFr6225W46N0HWrXWZyNfd6s7hxnwvZBR+JvBbYrSx4pr33u6U8mL3nmgFWt9MfO1pegxbryIbNj+ZvCaYgSOp3qq1Pd0vWIX9Xqg6WsNHCqzBmNEPMAo8fjiiNPBFU888Mb3+/Djxofvx1U88Th4fgRwlycEEfbxnEtgAX+z+Eyxg+RT9Sh8b+fKf1HDMuf6aK1BQ1/Dx8gZg0kw3IC/eXynYKH0VKNf1K6yX1Sgv8fKrNFaw6b6sYgpqseIA/zdEzB10HmoiFa9qM8Al0W0bKzT5dqiIyVM0TDFGiKvgchZ3HnBW8ppovmjkZqPskMR+WQQy1PcOY8wqFeB/GAHBdsBeUBsxfUxdB8qph0PdKnVTWzkaXTjG9ekpjbla2azvq9pTWlqkxvfuCb3bbNa0LLWtK61Laxv0VenlmVNNRiw3uipLlVwisYp6gCvhA1lHlDPElTgIAw2+EE0FvC8AQKncOAladTwhVbaP77TwqePZpqoo4wMwrmOEWKgduDWGDoPldDZsVL6qkKAXYtu01DnK3KjMVPdqNgUTVNEvQF+/PkGBfgkU8ShtRmC2JPNMFTgKNv8JJo/4XyM22NoP1TebkyV1VuAjXu6ayNl1RVwswlT3az4ZrzYD0FeMAt8HAo1GG/EWVJZBD7KOBEoP8T9MdQfqkh3pvq9qJ1O7Xo00TDA3SbtxrspHu0GmgCmgFvCoALVTTCkFirwcQ4oQPsVqD1Uqe5N9eHZu67duVVWI8p2qylTXavoFB+muLsZKrwHbss2z8FvgDwF0IBbckgK4g/wdAoWpx+qfPenarbZqW7/v9Ff9QDcb/pUVys8xacpbuyFLxvAnfmEwlOwcZM14LYs4DXHszFOPtSTPZyq5m6nuHr0Uw9+KLX9fVZBwGAzprpSoSm+TOG/ExjigZszj8UzCEECbk0WfFO8nIKB4kNVKXmqytudU7bK17kvmtTMpvZ1/apdPGC0uVNd6PEhEHybwnsjOCkHbs8BXk+gRj9wczo4NUTgFDTEH6pGKUNl9sQLHm/eVOcrMASKH1O47AM3DcAXQidgDiOWgNszi94MIVMwCOcON7lBAH78hReeuOKC/ccVLmON5Yf8UnVKHSqt8r9Pi6c6W77NsNkGHFXAV0LFYwpj1oEvZIVzI4RNjdIJfqX6pQ+VXNnfpyVTnSnHEBg6hmBhugtIUoAv5QCTGc6wBnwlS2hMEL7R4dJKDcsY6m6lfp+WT3Wn/zWqYX3ToAb2eZ/2Ue/3bm/2en2/etajznWqMeCApXMIGnq7cAv4WuaRnUCGKeBLGUdigJidIK3UpKyhblTs92nl1GwPqwiAg94hqJzZBB323nN4D/YeeD4DX8s78K/iN8LPdblCuxXV45WvTi1qU8c69GLPV6lixQ21dqevoQdOBoZgYbMHx2gFvpmH93gDfDGh90jc6XBxoZaFw50p706Vr1tDW96OLpRSeF1m19vXwjqXa6INW3WkXPAwMnSo2IPHwFezxck7nIfyJsicu0XSVoQs1GqqQyXs1KTCwQ7WcaBNW5VZM/iYmDq85TScoGA7IJ9BirV3HYpBrIGnDfhqWsHf4e1WkBZ6eaq9xe3UlImvzD671w9bfY1FgOmxA5lROmk/hx+HFj7znnqqIFFALnnf95FJMH8sEQd8OTT017gGfDn+d0jfio8LvTLV2fLs1NSRr8w63+rHvfoNERbmpqHxaAEpNh6CwiEHH7RnDuUgVuBh8m0fxBtkbcXXhdpNlVmrnZox83W6vHfaslfn9jvsIvkTL4FP0scbbNBBGSVU0MOeCPqf4AiVFa4Dn4XCBmussw3tmcONG+RuxaeFOkx9naxh2fZp1tDX66/qPlJsbHew+gEORh+gkytgAT+Dw4aOuUPkAjh6nmCOVGxRRQpxJJFDHTtS+fUEvWDXyN+K6oU6j32ltbNlzWpmU5tymtSYRjSk//RJ7/d2A3q9t3unt+pTo+InmjPV1qJvtHUzZNjaD7sfMIU1RzQEwDocRMEaYxzCT/wJa44NXiAIWESAR6zNwcRsjZKtiFmo29x4f1R6oPlTPazCjbbt1fU3YP0DycBpWDwG3OchrCmYGP3EW+A4PagDbnKan2OHzDVIW+Hyoq+FAy2cKr3nbrRrr44jz95+GFyBZ2CMeMAk0VOH1z/AyfQY7YgAbsPPlzFm4V6icic2EV+o1379Vc57JU2VWaMb7d2rH1Fgfz80rzgFZYo+OEcg0D3FdxBXnIMxxQIKgEFEmZg6GLyFRMBiffbrSoXutXSqjBrc6MBejXsBLE5f4QIc/nACzGIDc4gVhK54BByGhQdglEswpvhnibqN6EHwVV0o/71W7lFEh7cqvQac5Gg7GCheET7FKMeGwDI4BJ2zV5RO0Qp6BiRNU1SCWKFhH94hBVit336dKeFeq6ZKq95akR3ZqnVFvQAaCleQpkgATBM1dHC6AMXgFL6AYeymGAG/QvMUNBY+Fln+WOU3a6yzwdbHDpvMUYUzaMByA/brWFH3WjdW3bWyd2yn/qoCgFNQ3gKKlincx3CY4vEFwqwMsYPcFIKsDLGN8AofphiEFw4IEA8CCCKMGOJIH+SRhAC4+4IOAO63fqrUar+mLVUCHJSgvwU8w1P8MYYutCFiLlDmcIhBUFMgaRmCgsYKn6foAwN4tjf3a9e9Ito0VUo114rr5FS329qudre/Ax05nehkZzrX+S6fLnWgpXUuHvAKWJy8gJO5KdTGUIU8ROYF+rCGeAcYhzQEC9MVWqbofqq39mvbvSL7fqpHVVsrfqzNRRf39dgp4StXuctTYnnL/5WvHIDLFxxULuBmZQgWp3cj7wIT4DCVc2QOHWxX+P6S3v4N+nGq5KqsldCZqdYAhlF+AaoX8LA2xckxNKEMkX+BxRSkObKncFihbYp2UA/13i9Qtn4dq9JaOTs71epfg0OkLyCyOQSDE2NoTZF3waUpSua+93xP9f5+7Rrot6ke9MRauftrquVTqOzHZ9AX8E5BQ2EMXWhDZF9weYqCOQo3oGeKHyAf6oP9Oniv7P0xVsW18nZ+qqQpVGHMwWCDBdbY4wAylFVo38chXzgFuESQ7SGoyO9G+gX2U+TOQZrCZoXeKf4H8VCf7dfhIrbpXmXXyteFqRZNoTZHMQYIQIQPYaRRRBmVn1FFC210kIMd8BBkZMc4D32Itxc4TpE9R9kUVxZAMDjFN8Bv05+A28W0Y6wyaz3epanmTaE+Rh5IwMOIsTvE4RwGMIZIusBlivQ5qqewXmF4ii9PNXC/Rg20c6q7lVir4Fhzp9CcgowK4GnEp9hDagxjmI/gPkXadlgtwMbIFJ+e6psnSiu1jIEy+7Wi94pt71jF1yra1ammb8Y4+MeQYm+I3TlMYA0Rc4HnFElzNAzBwnwBdsam+PBUw8bKanldqlvtnq9lbepYt7r+WLd616d+9alxcYD7X/unulPhPZo2hfYU30E9hswUW0iMYT5F9AVXt6NxCpMF0IxP8f4tDTr7Ft/BqW5XcK0SXZtq8hRnpvgA8i1sIj6GFXCYiAt8p4id4/0QTIwXwDM5ReNTjZ7qWDk26rGOTHWrAmuV7PpUk6bQhTnE+9ewhugY1lOEXhAwRcwcH4ZgYPC+xkw1G7BTx6a6WeJaZbo51dgp9KZoBPEYIuwMsYHYGLZTPL/g6hQRc3wago7+ApzMTlHzkgbuVEKnprpxo3Ldmmr0FOenqAc8DjerQ1CQG8N7iusXuE4RPce3IShobkD1U02c6oPfoKvlXqtCt6caOYXha8AxMHQwHyNsiisXWE6ROwaO3iEOkF2AyNwU5U81aar3dipX5/boie5NNWwKoymqnwNB4xRhUyD5fwg6Zy7QgT5EO8gpRNkYYg3eBXiZn4L0kt7aqvNTXSjXWk92f6qvpzCHNUTVc4eEKYY4NoQa5CF+I3qBJOtD7CA7xSXgML1gF+BncYqip5o61Rs7lbvLU52/UeUeTjVwCsspyjbAZ+rgMUQGcJhukBegGRk63J+icIpywCLHWZoi76mmT/X6Vl2d6kwJe/TVFBeBwxRtgDK0KaYQHMEIyhT/Aa4hTTEJcQY19qd4tYIQy79LfXcqT9emOnWjaj2a6rMpbKbI2wA8A1OHcrADSDIGnMbpB+5OHSJGQNMEnMZ0BVFWp6h5qllTvbpTid2c6ng51qpeylSfTuE0RdYGh/ix83HsFtK0A6fZRPQHtKBNQcV5ghDgNMsc34Eh8A81d6peO5VvrCM9tlbt0jbDY4q3O2AIY+zwEZUbWDMJHKcCxA9g6Zs67ON0CyQvYY5RAVhFiOUpGBi/o647VbDbUx0ufq06pU81aoqrUyTvAJbeucMuCWiC/QEOjCmFDpzHDvAzoWMHOmHwrSFNIXAelyWIzE0d2uB9psVTddipQmPtL26PfihiiJtTJOxwuPPAOVDoJJtQHvOIh4RQwDBM4IOMwbmAMkdj5zDK38iAuIIdJUJYAs4zD98SaMbHDt/RuQHXjZKmemWnind3qn03qlHqVPerPMS9KWK2QID5JzblPmARJLUPnMMObRQSRxRviKaYbsjAJ4kCrNM6dzikEm80EQQHO2i4kEAbe4L5wDBqa62YqtVv0K5i1qrUg6mv70uY4cUUUVscnryNaXhXDiYwntiTHRRuQHrgnMMRq/xighkW2IACPOfwGexSq6dqtlOluzfVzhuV7PrY16/VXStnj18QMsWbPSAy/jKuAZZho/ltJAFuEvrMTTyX2jBVk50qM9bWsq+Vu3NzXylt7r3+UYWKVrCila1arfu0BR3pZKX+IHKKkD0ODjBfxXdwawddjt7FbyTv4LwRPeBX2jRVo52q0IOp/rhRRLsf+LMHXe1iV7tTVuGfJRUJOIf4KV5tAoKiN7HPGcBdEt/FPcBdFDncBwYGK/04VYOdemKsLUWtnRY/tFxGTQHnkPqugyiTL+Ix4DYCjL2JL2BvgaZzn8PjlX4bKqv6O/VUD6f6tWw3+nSfr/VFAg6ZLzsYsv8aSkHdOxhDfg9rnAbcJ3Qj0lbaOlRmdXeqSslT/XynJmXu0/3KAQ5ZUwRuc7gK4yW0wQ+Y5OFroOMEGEQVyj6UrLR3qPTq7FTVHk31fZE3ytvFfb46PsDrfQ5PYL2CYWQAo7CR8hb+AUyCpHYfihaK6NAvUM1Spvruzmn+Rn3wKxyewXoBQygChsFQ/A5iQY4czkHbhoSFsnfsF6haj6ZaD7hbi7L2aSDgkD1F0E6HmxxtRysygHE4KHwD8aAAw2Ruw42F4jv5C/RUD3cpth379AXgkDnF460OF1nYjBJ4AQ+CJXE7mASBBEwjxPgmUNFYKGdnh8ro2Z0q2O2pVt86tS9rmwYADn9PYbfXQYHGndjhAWyAR0Fwh/292MQb8CC6bO5BC+wL5e38UFnV26m4Dk216l7ZWrtLmTUCHESZmmEBwc0OaO6wsg0f0QY8znl6d+InWoBHsWB9C2wBixXo4lCZPbvTadFUy+6dyndxk86XCDgHTT6wAzwwOWKHjXPYZBcyjAsmsATsjzTJ7G7BKH+BBmwIkQh2d2GHQDgBD6PPyAaQQK2U0NmhUquxVR2nSho4Ne/BHk0E/AkCadTRQAkFpJH4vg8Z5DmNFn9yGTvOQwS8ktMksPwY3VyDG7Ap6pRA3QEKRSgDnkeYPFhP0YYAYLnfhrpZya3K0b6hFk+c2nZ7h25X8eI3RQR/mth4gEVysQIH2Bhdctl8ii1y0QXsyUX+f4bPiAHW6z/Uj0VudWpeykzzR04NO75B7wN+Y6SwJ56vTLF/CzJTfOQN5vADdkea23xie44DWriPLGBbMNjQwMEY6wRDANwsprHdn+h0tQCb179H+5yKNr/Mp5pa1K/0J0RkUEIFVTQ+tNDmDLroY3AO+mggDxHwUiSxI5oGxthih132PvY54BDyB+VAPZDZY4kWUvFCHiRgbxT5mzqWod/jkHaeIw0YrELtGtC/6txLNalBDU9Nal3bevZWX/T1qVcFAdvXtK0TTR86p9ZteaSsxhQN+DuGAz4EEUECSWSQQ5FTKKGOBjpooIwkPKAAr4QPPa4STgktDDHOBFPnMM4wLRQSggsnwQB+72Jq1cR2dL67pV+U0s3O9Gez+7ROlRs7RdWq5d0ca0/tAf/kIECBAfd9oEEC/heWt4rVqWHNalGTnqt6pUsAPF6Z+rS4QyXfKqNTLa5tOQD/ZyxXlerYoOa0oW0d7WznTmc60B+tbnJvVb/8gFUA';
+const SP = {emaar: 'data:image/webp;base64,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', jetour: 'data:image/webp;base64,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', tempo: 'data:image/webp;base64,UklGRhoRAABXRUJQVlA4WAoAAAAQAAAA9gEAwgAAQUxQSA0QAAAB8Ops29do//9djgSHwOJRWCS6og6PxDWpxlZVllUgqWzqqtCI6RqQLkCT2qozuxjgPEs7cw+v1/tPREyA+32ujpFb4L0d3JPlLepAIFvachARgWJR8xuQQTgsaNkTGYfWX8i8CmQyfbSIxRcQJY90ASueiB7ypcs7gljCbtnKnogxnBYsrwKxpwuXqrgFeSV9skytQV4M6wXKq0FeDpvFKXsgc4R6YdqBzJRzuCBFF5DZco0Xo/UTmTOSLUPBkfmXi1C5KeaaF+ObcAn6f///93RSFva55Xp0NZxlWbzU+DXv3kbLjHMbkBlbcM8WGreGGZlCsdC45MlbCewXGhe2vJXA2VtmnFfDO4nQRcuMcxW8lXBLFxpXwlsJ5AuNy+CtBKqFxkVX3kqg8ZYZ55/gnUS4RMuMczW8ldAnC43bwlsJrBYat4K3EigXGhfdeSsRDguNCzp4L87BMuO8Bt5JhGu0zDhXwVsJki40Loe3EsgXGhfz9gdvmXFR+e7bdKH5f///d3VWt23bXsbby9TzaeLxezOxHtwP7r5XVRkvKkHDB23C5SS9IZ8TbvFSsgH5qLBaRhqQDwvlAhK2IB8X9t7Skd2RTwzHYNkoQT40fbhkNCAfG9LFIuyQTw7FQpH2yGeHapHIn8inh8ZbGoLVBeTzQxcsAn4Yp+uyqk89gPyIPJI/Oz+M01VR1ZeufzJRfkzI/9I8PwiTVbHZNZeuvzNZfl7Y/nl5fhgl67LaNe319mS6/ORw+KMKojjLN7v61N1Rym8RTv5fU960/YN5/mgi3OK/pVAQEBGZwc+/+lNynud5/vfgezgYDcYTk8F0MJu4Glyv1+t8tBgvv282m812u91WVVXtdrvdfr/fH+q6rpvh4/F4PJ1Op/P5fLlcLu1w13Xd9fp1vV77vu9vt9v9fr8/ns8nbP6UfovedH80mBiGYRhF8QL1//7/Y/bTYrvdfC8Hi8H8+3pw9T0bTAcTy1gZKcPpwbDv+37gD3q2f2DFlU8vw8/h++BtsB+8Tu3G2yb/6zoCMvu5ve2X/5cV9cgHB3lriP+usgfywbk/eSuB1V9VAfK54RwmD95KoPyb2oN8bth7zkVfvJXA7g/Kv4B8bijcd//EWwmc/pySB/LBeSRutIJ3EqGP/pYKkM8Np8BNzOGthHv6l3QA+dyw89zk9M5bCRR/RuEF5HND4bTxlbcSiP+I0jvywSF1+uDMG0EXuz/hoAL53NAGznQPbwIU7g/XC8IoztbFdle3gHxu2DvrEt4B2Afur9ULwjjJ8s2ubi5d/xDG5YND4eyzO7MDmsT9kXpBnK7ysqqP565/opWPzzNzr4yvzAtoUven6flRkuXl9nDq+jta+VG5Ru61/oX5ANSx+4P0wyjJis2uPl0faOWnhsa9voZZALS57/4e4/72RCs/P5RujgW8iO/PYxG6P8kVv9Fn5vTp0cBld158O1Zp4P4qw1W2Uq/z9Xq9zoeL4XJwM7wdrqqq2laju6qqqt3wfvBQDzb192bweBo8D17ayd3w19fX16WKnH71JDZwcfd8WN77vjsftusocMup53mesyyAnYXzIsswDHy3EO9BwLNYtv0TIiLkC1vUIgPtspb0yBDJkpaBjLJf0AqQCc9gMduDTGXzRxKEv73gCDKt8/5CsvPtca2CD+L5w54/7L30Q0QdiIJsDn68KvfN+XI5Hw/bdey9S5Bt6vPlctwXiWcTZuXheL6cj/si9d8gyMr6dLmc6jILZuRFWbFrzpfL+XjYrhPfqkKeT7hGnyLYft0Ge8Or4Vc33A5fBs+nwWMzXH9v6uG9SfxA1Hzt9hMrkyCve5T9PntFtVcfioG0fjDxuvFVYdk+mXrbx0bVXn3IB9L6zsR7nczDy3ZfKO/HIrTIqcIwjGuuHyK989kTixWIIZN3BmnDd5kM0OdmIYa5cy46AjIOyHpaXAPIRICDbxFhuHbOpR0gE4FL8rqgugPIZL43qe5J6eKV586sP0IJ8rnh6DvDDciLSVVZB4gp9JnRCtEikXNbEC3sJvg1IGq4JwYFouXpu6ABUcPuReEeEFOgSxQRlO7Ixu2oP4BXg3xuqJzlHuTF4CmiIyDmsLPZG7QuuIDoYTeSPUBMkUTXGLQuu4EYwsV7gV89QcyBfTAp/RalLrpyer+oBfncsHaG3gnkZa2bXjxBXgknz6I32EY3xBSKgS2INU9fdTMochBjWt8suYK8FK7JlPhb6rkT1G+XPZAPzj1xhmGHvJ7tpOAI8mrOni7CoOoRY56Rc14DYk+tiVHxbEDMaaxKkJfDeoL71jQuhfzdSpAPThs4w+SOvB6SKdEdmSGNLkfUTxBzGucuyEtJFAWiBuSFbG0akBnCekLFPj1RpmfcmzcgnxsqZ5mDzOHmT0hBZslWVRu8FOIWeVGj6AxeDImBf0XmCasx1zAo0XtFLfLBYe0sNyCzaNx4BjITYoXfz0t4IK96hpM85iZcdH6PzBWJx1zRwe0QurfO7sgH55Y4yz3IPIqx5InMlYsiYWaCvJx8UorMjkzjdch8ab0x50VR4N67BPngXEJn6DfIPCEeiW7IfEinlcinZT9pOz/hommQObOd8P4NyOeGvbMMO2QunTfyhVgyqBOO004f6DKpfQeiaRtkXoQfIljdkA8OubNMQWazd8MHRA9wvbQ9oCOcEt4/0Jc3IeQNhM2kjJkJ9Xt5YZxkeVW3D5APziNxlismmzB5NZSiA5oscM65qLyjEfIpGR+oDyasEFtGrdopfo9YMmqDPz/PD+J0XWwPx/Z6F0blc8MlcpZblAZMD4e+EC0cYzce9ajqKTvElOFXMGx0CyfsbOBx2m3KqunBBn9ChRjC87LblFVzAwMhn40XROm6rPbH9vZgsnx6OHjO0svSyVmPiiZJJyZusEC0ULrJEWiu3oTWBLg2+7oVzIDr8XBoH/Air7OA+yZ0g0HxwEKIx0IsYB+7waB8YnF+VRCnq2JXn74eTJcfE0o3x+ipgszp/ZsKVk65VxGORU8LaGL3PTpjBJfEfQ8PNld/LMIA6sBNDHpM1mN7RM8zcROjKwb4Fl4YZ+tif+xuTJcfGFI3yxxRSWhQIqrCaWOYJsRjOaKHlRs/YwKFG99j0XljBaKG3E33eizKkQADvjw3OehRCSvN6tT1d2Gi/ORwjdw8Twat03tfKhqnDp6q9VhtACs3MQYDKNzEAAxObrzRQea0KRhUIxtEzVfglCnoNpoHv8k6cPP07gZbgwwNz0jn31XF2N1i5yZ3Jgc3+WRRjfm9CkqnP1rshryrDomdujGoNUVRlpvNtqqqarffHw51XTdN0xxPp9PpfD5fLm3bdsPXwX7ybfA+/Bh8TpbBuTyvh8TNNUEFiUGNaPZOHzxV5UiEjt6bdjTgGUzbWeRjCbqzM8wtDkMpBqXTrwwumll7k/3BYDicHE2O7ZPJ6XDkZrxFVL2v8+4anpFBjFmB6Ao3vbHYuhdBPFYiSogtYtDthypEy90zCEB19d7n99gZNE6fonocT+rjFdEUI42OPlC0OvAVjcHVH2t1B2cZPAx2A15rUDjLu673f30+BrlBhWgxFdVqRAx2brrfGxyd8mpQu9HwoYHExL8bbAfChwp8k+4fJEO0EBu0ulkSDyWIFlJFLAZrRYBBMZahaj2bh0E5kKG7uH+kyqDzDHgHCIdKg7uvyBEthIoM0UI0tkc0lTMNxSAfKBDVxqbXXb1fX2ewc/rgPa7e0MmgccrGoHPKyqB3470ut0kwSAcqFaQmHrr21xdhsDZIkHeo3WAgBoXmbrBTeK3BbixAA4lNjmghHKgNYpMQUTXut79GtBAYZO9RDGWILlLEqCBVRE+D1dgaUUU2tcHdDR51z8gkN9j++g4GF2e4fgeIh3Y6eqcsEdUtUKwRLQRje4PQJOgNmqHTTGqD9W/PuxpsLXIdc+zdoNca1JqzwdEpDwZXN94bRCY5oiuHjjpii1BUEP72YgzSOdCfLy9vi6FIDNYKD4NS4XUGu7EIg9Sk00E81BikFltEdXW//RLRgm+x1u3dfHNEC6EiRbQQK2JUkI0ViJrSosDg5ob3KmFrED4Nql/fyeDqLDNdN6PaoHfKyuDqKQpE9fTHGovWIATRVSOlQW/QILr4txfeDM4mMWiIZuP1BjtNa3Bwysbg4kb9mwUrldchaohGVjohVZXouLrffoLBxcRXCZvZxKggU4QY5ArvbrAZSzEQroHCPyEGJzcaC7qrr1iB6PJf3wbREUwIx9xddw8Nor1nUSCqR6hYI1qIFAkqSMa2iCWtPynuED1kY/5VJ5y8SQWImpv366sNhC7+FqTb62lCrRLOugJqi4vBxSn3Bl9OWSKq3h872wjPbCzcg1hc3MS9gdCnY9EJxKBwv/7WQuDx1d0B8gkr0AhtOMlb9yBUBmKwVXidQaXpDGo3Gj6MBPpdlqZZeQbEJJuSWQi0RRpHSX4BMaR1v36vNxHGownBUyc8t7E/ECTbK4gI5KoUFSSKGINM4WGQj62wEmFcTGncVK/HQJgohpD+/vy7zSh3N7U2EOB6qg/NpQeQ75Botojq6ityRAuBIkW0EI3tkRd+E2OIJrnSRES+iS2V+/0Hj9ccJiWgE2FcxnmEis6gccrGoHPKrUHrjXUveSWlm+6DjT1X7x/Av79mPck1JqZ8eZMCDHKF3xtsNReDnRuNeA9ap93MCyL3L3h9BQTTIpiHcJqUIVqIFAkqSBQhBtlYjrwjN1/lemYEmfsnPL6kc8pyLsJ+ys6g8xQVorp7igzRIuFYY8AMeCZOHwuzgdz9G5YvqTTuyFzYTOgMdk7ZGpyccmdwcePoePIyyJxlDjOB3P0jRk/MIFP5N+bSjkUYrBTB06BQeK3BZixGtJB/8SLInO0GZgFr989Yv+Aeqlz4YA6wc+M5ooVAkaGCWBFikI4VBo8ghpdA4qxLmAHE7t8xuGN2cob+BV4Ffeom1gatU+4Q1ZdTFogW3PjF4OjcCuyg9Z19Bq+CxnP/kilYbS2cV8FLgMpzE/2rwUbTG+w1tcFpzHsabJxzK8EI2LiXRhd4BfRr94+ZAhYQmziXdoAV0MRucoJBqggxWCv8q0ExliJaiJ1zLrmCAXCK3auLHrABHtvA/XNGJ0AD9L6Rc3kHoAOkTpyyxNAp1+glVCQYxmNbg97/5vw9oADazM0w2NwBHXCrQvdPmjao+23sXpgcnhhei8Cpj8+H9nnU7HlonyenLHioezd+NqjdaNygrRM3U291wfCUee6f1UvL+tT1t3vfHQ9FGriXJ/nhfBu5d802C9yPG2KQjznnZ7tT/wTuXbNJ3ay9dNt0j6FH25Sp+xf2PDfrIIyiKAo89zOvEC1EUwb9IAg8955eGEVRFHhugdwb9G4J9zqD/SIWicFqESsQLQSLWGNwdUu4dzOoFrEEFaSL2AZR3YNFrDM4uiXcx6BYxFJEC/EiVhl03iLWo6/dIl7oy+inAwBWUDgg5gAAAHAZAJ0BKvcBwwA+MRiMRKIhoRAUACADBLS3cLuwjaAE9gHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99scAAP7/94EAAAAAAAAAAAAAAAAA', toshiba: 'data:image/webp;base64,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'};
+/* Tournament engine: schedule, tables, knockout. Pure functions, no page code. */
+const FF = (() => {
+  const GROUPS = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const ROUNDS = [[[1, 2], [3, 4]], [[1, 3], [2, 4]], [[1, 4], [2, 3]]];
+
+  // Each group slot = one round of one group: both its matches at the same time, one per court.
+  const NIGHT1 = [['A', 0], ['B', 0], ['C', 0], ['A', 1], ['B', 1], ['C', 1], ['D', 0], ['E', 0], ['F', 0]];
+  const NIGHT2 = [['D', 1], ['E', 1], ['F', 1], ['D', 2], ['E', 2], ['F', 2], ['A', 2], ['B', 2], ['C', 2]];
+
+  // Knockout: the 24-team Euro format. '3' = a best third placed in by THIRDS below.
+  const KO = [
+    { id: 'R1', st: 'r16', h: '1B', a: '3', from: 'ADEF', slot: 0, court: 1 },
+    { id: 'R2', st: 'r16', h: '1A', a: '2C', slot: 0, court: 2 },
+    { id: 'R3', st: 'r16', h: '1F', a: '3', from: 'ABC', slot: 1, court: 1 },
+    { id: 'R4', st: 'r16', h: '2D', a: '2E', slot: 1, court: 2 },
+    { id: 'R5', st: 'r16', h: '1E', a: '3', from: 'ABCD', slot: 2, court: 1 },
+    { id: 'R6', st: 'r16', h: '1D', a: '2F', slot: 2, court: 2 },
+    { id: 'R7', st: 'r16', h: '1C', a: '3', from: 'DEF', slot: 3, court: 1 },
+    { id: 'R8', st: 'r16', h: '2A', a: '2B', slot: 3, court: 2 },
+    { id: 'Q1', st: 'r8', h: 'W:R1', a: 'W:R2', slot: 4, court: 1 },
+    { id: 'Q2', st: 'r8', h: 'W:R3', a: 'W:R4', slot: 4, court: 2 },
+    { id: 'Q3', st: 'r8', h: 'W:R5', a: 'W:R6', slot: 5, court: 1 },
+    { id: 'Q4', st: 'r8', h: 'W:R7', a: 'W:R8', slot: 5, court: 2 },
+    { id: 'S1', st: 'semis', h: 'W:Q1', a: 'W:Q2', slot: 0, court: 1, night: 3 },
+    { id: 'S2', st: 'semis', h: 'W:Q3', a: 'W:Q4', slot: 0, court: 2, night: 3 },
+    { id: 'FIN', st: 'final', h: 'W:S1', a: 'W:S2', slot: 2, court: 1, night: 3 },
+  ];
+  // Which third goes to 1B, 1C, 1E, 1F for each set of four qualified groups.
+  const THIRDS = {
+    ABCD: 'ADBC', ABCE: 'AEBC', ABCF: 'AFBC', ABDE: 'DEAB', ABDF: 'DFAB', ABEF: 'EFBA', ACDE: 'EDCA', ACDF: 'FDCA',
+    ACEF: 'EFCA', ADEF: 'EFDA', BCDE: 'EDBC', BCDF: 'FDCB', BCEF: 'FECB', BDEF: 'FEDB', CDEF: 'FEDC',
+  };
+  const THIRD_MATCHES = ['R1', 'R7', 'R5', 'R3'];
+
+  const DEFAULTS = {
+    name: 'Ramadan Tournament 2027', dates: ['2027-02-12', '2027-02-19', '2027-02-26', '2027-03-05'],
+    first: '21:00', slotMin: 25, matchMin: 20, pens: 3, maxPlayers: 8, venue: 'Up Town Cairo, Mokattam', slots: {}, lot: {},
+  };
+
+  function schedule(set) {
+    const [hh, mm] = set.first.split(':').map(Number);
+    const out = [];
+    const add = (m, night, slot) => out.push({ ...m, night, slot, min: hh * 60 + mm + slot * set.slotMin, date: set.dates[night] });
+    [NIGHT1, NIGHT2].forEach((n, night) => n.forEach(([g, r], slot) => ROUNDS[r].forEach(([x, y], c) =>
+      add({ id: `${g}${x}-${g}${y}`, st: 'groups', group: g, round: r, h: g + x, a: g + y, court: c + 1 }, night, slot))));
+    KO.forEach(m => add(m, m.night ?? 2, m.slot));
+    return out;
+  }
+
+  const over = d => !!d && d.st === 'done';
+  function score(d) {
+    if (!d) return [0, 0];
+    if (d.wo === 0) return [0, 3];
+    if (d.wo === 1) return [3, 0];
+    const s = [0, 0];
+    (d.ev || []).forEach(e => { if (e.k === 'g') s[e.s]++; if (e.k === 'og') s[1 - e.s]++; });
+    return s;
+  }
+  // Penalties: best of n, then one each until someone leads. Returns 0, 1 or null.
+  function penWinner(pen, n) {
+    if (!pen) return null;
+    const [x, y] = [pen.h || [], pen.a || []];
+    const gx = x.filter(Boolean).length, gy = y.filter(Boolean).length;
+    if (x.length <= n && y.length <= n) {
+      if (gx > gy + (n - y.length)) return 0;
+      if (gy > gx + (n - x.length)) return 1;
+    }
+    if (x.length === y.length && x.length >= n && gx !== gy) return gx > gy ? 0 : 1;
+    return null;
+  }
+  function winner(d, n = 3) {
+    if (!over(d)) return null;
+    const [x, y] = score(d);
+    return x !== y ? (x > y ? 0 : 1) : penWinner(d.pen, n);
+  }
+
+  /* Ranking by the FootFit rules:
+     two level on points: head to head, then goal difference;
+     more than two: goal difference, then goals scored. Anything still level needs a draw (set.lot). */
+  // With live = true, matches still being played count with their score so far.
+  function table(g, docs, lot = {}, live = false) {
+    const rows = [1, 2, 3, 4].map(i => ({ slot: g + i, P: 0, W: 0, D: 0, L: 0, GF: 0, GA: 0, GD: 0, pts: 0 }));
+    const by = Object.fromEntries(rows.map(r => [r.slot, r]));
+    const h2h = {};
+    ROUNDS.flat().forEach(([x, y]) => {
+      const h = g + x, a = g + y, d = docs[`${h}-${a}`];
+      const on = live && d && d.st === 'live';
+      if (!over(d) && !on) return;
+      if (on) by[h].live = by[a].live = true;
+      const [p, q] = score(d);
+      [[by[h], p, q], [by[a], q, p]].forEach(([r, f, c]) => {
+        r.P++; r.GF += f; r.GA += c; r.GD = r.GF - r.GA;
+        if (f > c) { r.W++; r.pts += 3; } else if (f === c) { r.D++; r.pts++; } else r.L++;
+      });
+      h2h[h + a] = Math.sign(p - q); h2h[a + h] = Math.sign(q - p);
+    });
+    const size = {};
+    rows.forEach(r => { size[r.pts] = (size[r.pts] || 0) + 1; });
+    const lots = (x, y) => (lot[y.slot] || 0) - (lot[x.slot] || 0);
+    const direct = (x, y) => -(h2h[x.slot + y.slot] || 0);
+    const cmp = (x, y) => {
+      if (x.pts !== y.pts) return y.pts - x.pts;
+      const goals = (y.GD - x.GD) || (y.GF - x.GF);
+      if (size[x.pts] === 2) return direct(x, y) || goals || lots(x, y);
+      if (goals) return goals;
+      const same = rows.filter(r => r.pts === x.pts && r.GD === x.GD && r.GF === x.GF).length;
+      return (same === 2 ? direct(x, y) : 0) || lots(x, y);
+    };
+    rows.sort((x, y) => cmp(x, y) || x.slot.localeCompare(y.slot));
+    const done = rows.every(r => r.P === 3 && !r.live);
+    const ties = [];
+    if (done) for (let i = 0; i < 3; i++) if (cmp(rows[i], rows[i + 1]) === 0) ties.push([rows[i].slot, rows[i + 1].slot]);
+    return { g, rows, done, ties };
+  }
+
+  function thirds(tables, lot = {}) {
+    const cmp = (x, y) => (y.pts - x.pts) || (y.GD - x.GD) || (y.GF - x.GF) || ((lot[y.slot] || 0) - (lot[x.slot] || 0));
+    const rows = GROUPS.map(g => ({ g, ...tables[g].rows[2] })).sort((x, y) => cmp(x, y) || x.slot.localeCompare(y.slot));
+    const done = GROUPS.every(g => tables[g].done);
+    const ties = done && cmp(rows[3], rows[4]) === 0 ? [[rows[3].slot, rows[4].slot]] : [];
+    return { rows, done, ties };
+  }
+
+  // Everything the pages need, worked out from the settings and the saved match documents.
+  function build(set, docs) {
+    const S = { ...DEFAULTS, ...set };
+    const matches = schedule(S), byId = {};
+    const tables = Object.fromEntries(GROUPS.map(g => [g, table(g, docs, S.lot)]));
+    const third = thirds(tables, S.lot);
+    const live = Object.fromEntries(GROUPS.map(g => [g, table(g, docs, S.lot, true)])), liveThird = thirds(live, S.lot);
+    // mv: places gained (+) or lost (-) because of the matches being played now
+    const moves = (now, was) => now.forEach((r, i) => { const j = was.findIndex(x => x.g ? x.g === r.g : x.slot === r.slot); r.mv = j - i; });
+    GROUPS.forEach(g => moves(live[g].rows, tables[g].rows));
+    moves(liveThird.rows, third.rows);
+    const ready = g => tables[g].done && !tables[g].ties.length;
+    const allReady = GROUPS.every(ready) && third.done && !third.ties.length;
+    const place = {};
+    if (allReady) {
+      const key = third.rows.slice(0, 4).map(r => r.g).sort().join('');
+      THIRD_MATCHES.forEach((id, i) => { place[id] = tables[THIRDS[key][i]].rows[2].slot; });
+    }
+    const slotOf = (ref, id) => {
+      if (/^[A-F][1-4]$/.test(ref)) return ref;
+      if (ref === '3') return place[id] || null;
+      if (/^[12][A-F]$/.test(ref)) return ready(ref[1]) ? tables[ref[1]].rows[ref[0] - 1].slot : null;
+      const f = byId[ref.slice(2)];
+      return f && f.win !== null ? (f.win ? f.as : f.hs) : null;
+    };
+    matches.forEach(m => {
+      byId[m.id] = m;
+      m.hs = slotOf(m.h, m.id); m.as = slotOf(m.a, m.id);
+      m.d = docs[m.id] || null;
+      m.state = !m.d ? 'next' : over(m.d) ? 'done' : 'live';
+      m.score = score(m.d);
+      m.win = winner(m.d, S.pens);
+      m.ko = m.st !== 'groups';
+    });
+    return { S, matches, byId, tables, third, live, liveThird };
+  }
+
+  const elapsed = (d, now) => !d || !d.clk ? 0 : Math.max(0, Math.floor((d.clk.acc + (d.clk.run ? now - d.clk.at : 0)) / 1000));
+
+  return { GROUPS, KO, THIRDS, THIRD_MATCHES, DEFAULTS, schedule, score, penWinner, winner, table, thirds, build, elapsed };
+})();
+if (typeof module !== 'undefined') module.exports = FF;
+
+/* The public version's server (Supabase), called directly. SB = { url, key, staff, poll } comes from server/public.json;
+   the key is the publishable one, which is meant to be in the page: the rules in server/001-tables.sql protect the data.
+   In the trial builds SB is null and none of this runs. */
+const Cloud = SB && (() => {
+  // The two apps can share one address, so each keeps its own sign-in.
+  const KEY = IS_REF ? 'ffAuthRef' : 'ffAuth', C = { user: null, role: '', staffName: '', me: null, counts: {}, fans: [] };
+  let auth = null, refreshing = null;
+  try { auth = JSON.parse(localStorage[KEY] || 'null'); } catch {}
+  const setAuth = a => {
+    auth = a && { access_token: a.access_token, refresh_token: a.refresh_token, until: Date.now() + (a.expires_in || 3600) * 1000, user: a.user || auth?.user };
+    C.user = auth?.user || null;
+    try { auth ? localStorage[KEY] = JSON.stringify(auth) : localStorage.removeItem(KEY); } catch {}
+  };
+  C.user = auth?.user || null;
+  const forget = () => { setAuth(null); C.role = C.staffName = ''; C.me = null; };
+
+  async function send(path, { method = 'GET', body, headers = {}, token } = {}) {
+    let r;
+    try {
+      r = await fetch(SB.url + path, { method, cache: 'no-store', signal: AbortSignal.timeout(12000), headers: { apikey: SB.key, ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(body && !(body instanceof Blob) ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body instanceof Blob ? body : body && JSON.stringify(body) });
+    } catch { throw { code: 'unavailable', message: 'no connection' }; }
+    const text = await r.text();
+    let out = null;
+    try { out = text ? JSON.parse(text) : null; } catch {}
+    if (r.ok) return out;
+    // 401 = the sign-in ran out: what was typed must be kept. Other 4xx = the server refused the change itself.
+    throw { status: r.status, code: r.status === 401 ? 'signed_out' : r.status === 429 || r.status >= 500 ? 'unavailable' : 'invalid_argument', message: out?.message || out?.msg || out?.error_description || 'refused' };
+  }
+  async function token() {
+    if (!auth) return '';
+    if (auth.until - Date.now() > 60000) return auth.access_token;
+    refreshing = refreshing || send('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: auth.refresh_token } })
+      .then(setAuth, e => { if (e.status >= 400 && e.status < 500 && e.status !== 429) forget(); throw e.code === 'unavailable' ? e : { ...e, code: 'signed_out' }; })
+      .finally(() => { refreshing = null; });
+    await refreshing;
+    return auth.access_token;
+  }
+  const api = async (path, o = {}) => send(path, { ...o, token: await token() });
+
+  /* ---------- tournament: reading needs no account ---------- */
+  C.read = async table => Object.fromEntries((await send(`/rest/v1/${table}?select=id,data`)).map(r => [r.id, r.data]));
+  C.write = (table, id, data) => {
+    if (!auth) return Promise.reject({ code: 'signed_out' });
+    return data ? api(`/rest/v1/${table}?on_conflict=id`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { id, data } })
+      : api(`/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+  };
+  C.upload = async blob => {
+    const name = crypto.randomUUID() + (blob.type === 'image/png' ? '.png' : '.jpg');
+    await api('/storage/v1/object/photos/' + name, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type, 'Cache-Control': 'max-age=31536000' } });
+    return name;
+  };
+  C.img = id => `${SB.url}/storage/v1/object/public/photos/${encodeURIComponent(id)}`;
+
+  /* ---------- staff: a username and password, checked by the server ---------- */
+  const loadRole = async () => {
+    const r = auth ? (await api('/rest/v1/staff?select=role,name'))[0] : null;
+    C.role = r?.role || ''; C.staffName = r?.name || '';
+  };
+  C.staffIn = async (u, p) => {
+    setAuth(await send('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: u.includes('@') ? u : `${u.toLowerCase()}@${SB.staff}`, password: p } }));
+    await loadRole();
+    if (!(IS_REF ? C.role : C.role === 'organiser')) { await C.out(); return false; }
+    return true;
+  };
+  C.out = async () => { const t = auth?.access_token; forget(); if (t) await send('/auth/v1/logout?scope=local', { method: 'POST', token: t }).catch(() => {}); };
+
+  /* ---------- fans: Google, then their real name ---------- */
+  C.isFan = () => !IS_REF && C.user?.app_metadata?.provider === 'google';
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  C.google = async () => {
+    const v = b64(crypto.getRandomValues(new Uint8Array(48))), ch = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+    sessionStorage.ffPkce = v;
+    location.href = `${SB.url}/auth/v1/authorize?` + new URLSearchParams({ provider: 'google', redirect_to: location.origin + location.pathname, code_challenge: ch, code_challenge_method: 's256' });
+  };
+  // Back from Google with ?code=: only the page that started the sign-in holds the matching verifier.
+  async function finishGoogle() {
+    const q = new URLSearchParams(location.search), code = q.get('code');
+    if (!code && !q.get('error')) return false;
+    history.replaceState(null, '', location.pathname + (sessionStorage.ffBack || '#live'));
+    const v = sessionStorage.ffPkce; delete sessionStorage.ffPkce; delete sessionStorage.ffBack;
+    if (!code || !v) { C.failed = true; return false; }
+    setAuth(await send('/auth/v1/token?grant_type=pkce', { method: 'POST', body: { auth_code: code, code_verifier: v } }));
+    return true;
+  }
+  async function loadFan() {
+    if (!C.isFan()) { C.me = null; return; }
+    const [[p], votes] = await Promise.all([api('/rest/v1/profiles?select=name,teams,players,reminder'), api('/rest/v1/votes?select=match_id,pick')]);
+    C.me = p ? { name: p.name, t: p.teams, p: p.players, rem: p.reminder, v: Object.fromEntries(votes.map(x => [x.match_id, x.pick])) } : null;
+  }
+  C.saveFan = f => api('/rest/v1/profiles?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: C.user.id, name: f.name, teams: f.t || [], players: f.p || [], reminder: f.rem || 0 } });
+  C.vote = (id, v) => api('/rest/v1/rpc/cast_vote', { method: 'POST', body: { p_match: id, p_pick: v } });
+  C.loadVotes = async () => {
+    const [n, fans] = await Promise.all([send('/rest/v1/rpc/vote_counts'), api('/rest/v1/rpc/fan_table')]), by = {};
+    n.forEach(x => { (by[x.match_id] = by[x.match_id] || [0, 0, 0])[x.pick] = +x.n; });
+    C.counts = by; C.fans = fans.map(x => ({ n: x.name, r: +x.correct, k: +x.place, me: x.me }));
+  };
+  // Returns true when the person has just come back from Google.
+  C.start = async () => { C.failed = false; const back = await finishGoogle().catch(() => { C.failed = true; return false; }); if (auth) { await loadRole(); await loadFan(); } return back; };
+  return C;
+})();
+
+/* Data: Claude's database on the published page; this browser's storage when opened on localhost for testing.
+   Another backend (such as Supabase for a public site) only has to provide start(), write() and upload(). */
+const Store = (() => {
+  const data = { set: {}, teams: {}, matches: {} };
+  const st = { data, status: 'loading', pending: {}, canEdit: null, listen: null };
+  const changed = () => st.listen && st.listen();
+  const local = !SB && (IS_REF || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));   // the referee trial keeps its data on the phone
+  const busy = {}, wrote = {}, PEND = SB ? (IS_REF ? 'ffPendRef' : 'ffPendPub') : 'ffPending';
+  let db = null, assets = null;
+  const DEV = (() => { try { return localStorage.ffDev || (localStorage.ffDev = Math.random().toString(36).slice(2, 9)); } catch { return 'x' + Math.random().toString(36).slice(2, 9); } })();
+  const keep = () => { try { localStorage[PEND] = JSON.stringify(st.pending); } catch {} };
+
+  const put = (path, v) => {
+    const [c, id] = path.split('/');
+    if (c === 'settings') data.set = v || {};
+    else {
+      const next = { ...data[c] };
+      if (v) next[id] = v; else delete next[id];
+      data[c] = next;
+    }
+  };
+  const get = path => { const [c, id] = path.split('/'); return c === 'settings' ? data.set : data[c][id]; };
+
+  const write = async (path, v) => {
+    if (local) { try { localStorage.ffLocal2 = JSON.stringify(data); } catch {} return; }
+    if (SB) { const [c, id] = path.split('/'); await Cloud.write(c, id, v); wrote[path] = Date.now(); return; }
+    if (!db) throw { code: 'unavailable' };
+    return v ? db.doc(path).set(v) : db.doc(path).delete();
+  };
+  // One write at a time per document; the newest value wins; keeps trying while offline.
+  async function flush(path) {
+    if (busy[path]) return;
+    busy[path] = true;
+    while (path in st.pending) {
+      const v = st.pending[path];
+      try {
+        await write(path, v);
+        if (st.pending[path] === v) delete st.pending[path];
+        st.status = 'ok';
+      } catch (e) {
+        if (['invalid_argument', 'quota_exceeded'].includes(e && e.code)) { delete st.pending[path]; st.status = 'refused'; }
+        else { st.status = e && e.code === 'signed_out' ? 'signedout' : 'offline'; keep(); changed(); await new Promise(r => setTimeout(r, 2500 + Math.random() * 1500)); }
+      }
+      keep(); changed();
+    }
+    busy[path] = false;
+  }
+  const retry = () => { if (st.status === 'signedout') st.status = 'ok'; for (const p in st.pending) flush(p); };
+  function save(path, v) { put(path, v); st.pending[path] = v; keep(); changed(); return flush(path); }
+
+  /* Public version: everyone asks the server again every few seconds. An answer asked for before
+     this phone's own change was saved is older than the change, so it never replaces it. */
+  async function pull(tables) {
+    const asked = Date.now(), got = await Promise.all(tables.map(Cloud.read));
+    tables.forEach((c, i) => {
+      const next = got[i], mine = c === 'settings' ? { 'settings/main': data.set } : Object.fromEntries(Object.entries(data[c]).map(([id, v]) => [c + '/' + id, v]));
+      for (const p of new Set([...Object.keys(st.pending), ...Object.keys(wrote).filter(p => wrote[p] >= asked)])) {
+        const [k, id] = p.split('/');
+        if (k !== c) continue;
+        const v = p in st.pending ? st.pending[p] : mine[p];
+        if (v) next[id] = v; else delete next[id];
+      }
+      data[c === 'settings' ? 'set' : c] = c === 'settings' ? next.main || {} : next;
+    });
+  }
+  const role = () => { st.canEdit = Cloud.role === 'organiser'; };
+  async function startCloud(left) {
+    for (const p in left) if (left[p]) { st.pending[p] = left[p]; put(p, left[p]); }
+    let n = 0, last = '', running = false;
+    const round = async all => {
+      if (running) return; running = true;
+      try {
+        await pull(all || n % 6 === 0 ? ['matches', 'settings', 'teams'] : ['matches']);
+        if (!IS_REF && (all || n % 6 === 0)) await Cloud.loadVotes().catch(() => {});
+        if (!Object.keys(st.pending).length) st.status = 'ok';
+        n++;
+      } catch { st.status = Object.keys(data.teams).length ? 'offline' : 'slow'; }
+      running = false;
+      const now = JSON.stringify([data, st.status, Cloud.counts, Cloud.fans]);
+      if (now !== last) { last = now; changed(); }   // redraw only when something is new
+    };
+    st.refresh = () => round(true);
+    const ready = round(true);
+    const back = await Cloud.start().catch(() => false); role(); await ready; changed();
+    for (const p in st.pending) flush(p);
+    setInterval(() => { if (!document.hidden) round(); }, SB.poll || 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) round(true); });
+    if (back || Cloud.failed) { if (back) await round(true); st.onGoogle && st.onGoogle(); }
+  }
+
+  async function start(onChange) {
+    st.listen = onChange;
+    let left = {};
+    try { left = JSON.parse(localStorage[PEND] || '{}'); } catch {}
+    if (SB) return startCloud(left);
+    if (local) {
+      let d = null;
+      try { d = JSON.parse(localStorage.ffLocal2); } catch {}
+      if (!d && IS_REF) d = clone(TRIAL_DATA);
+      if (!d) d = await fetch('demo.json').then(r => r.json()).catch(() => null);
+      if (d) Object.assign(data, d);
+      addEventListener('storage', e => { if (e.key === 'ffLocal2' && e.newValue) { Object.assign(data, JSON.parse(e.newValue)); changed(); } });
+      st.status = 'ok'; st.canEdit = true; changed(); return;
+    }
+    const use = window.claude && window.claude.use ? n => window.claude.use(n).catch(() => null) : async () => null;
+    db = await use('db');
+    if (!db) { st.status = 'none'; changed(); return; }
+    use('assets').then(a => { assets = a; changed(); });
+    use('user').then(async u => { if (u) { const e = await u.canEdit().catch(() => null); st.canEdit = e; changed(); } });
+    // Match results typed on this phone that never reached the database are sent again after a reload.
+    for (const p in left) if (p.startsWith('matches/') && left[p]) { st.pending[p] = left[p]; put(p, left[p]); flush(p); }
+    const fail = () => { st.status = 'none'; changed(); };
+    const slow = setTimeout(() => { if (st.status === 'loading') { st.status = 'slow'; changed(); } }, 10000);
+    const fresh = s => { if (!s.metadata.fromCache) { clearTimeout(slow); if (['loading', 'slow'].includes(st.status)) st.status = 'ok'; } };
+    for (const c of ['teams', 'matches']) db.collection(c).limit(500).onSnapshot(s => {
+      const next = {};
+      s.docs.forEach(d => { next[d.id] = d.data(); });
+      for (const p in st.pending) {
+        const [k, id] = p.split('/');
+        if (k === c) { if (st.pending[p]) next[id] = st.pending[p]; else delete next[id]; }
+      }
+      data[c] = next; fresh(s); changed();
+    }, fail);
+    db.doc('settings/main').onSnapshot(s => {
+      if (!('settings/main' in st.pending)) data.set = s.exists ? s.data() : {};
+      fresh(s); changed();
+    }, fail);
+  }
+
+  async function upload(blob) {
+    if (local) return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+    if (SB) return Cloud.upload(blob);
+    if (!assets) throw new Error('only the page owner can upload photos');
+    return (await assets.upload(blob)).id;
+  }
+  const img = id => !id ? '' : id.startsWith('data:image/') ? id : SB ? Cloud.img(id) : '/_blob/' + encodeURIComponent(id);
+  return Object.assign(st, { role, retry, start, save, get, upload, img, DEV });
+})();
+
+/* Badges, icons, statistics, match page, sponsors, gallery and About. Loaded together with app.js. */
+
+/* ---------- icons ---------- */
+const BALL = c => `<circle cx="12" cy="12" r="10" fill="${c}"/><path d="M12 7.400l4.400 3.200-1.700 5.200H9.300l-1.700-5.200Z"/><path d="M12 2v5.400M2.600 9.200l5 1.400M21.400 9.200l-5 1.400M6 20l3.300-4.200M18 20l-3.300-4.200" stroke="#000" stroke-width="1.700"/>`;
+const ICONS = {
+  g: BALL('#fff'), og: BALL('#ff6b57'),
+  pm: BALL('#fff') + '<circle cx="17" cy="17" r="7" fill="#000"/><path d="M13.500 13.500l7 7M20.500 13.500l-7 7" stroke="#ff4a35" stroke-width="3.200" stroke-linecap="round"/>',
+  pn: '<path d="M3 20V4h18v16" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="15.500" r="4.500" fill="#f2cc0c"/>',
+  a: '<path d="M2 6c1.600 1.300 3.900 1.400 5.600.300l5.200 4.700c2.200 1.100 4.800 1 7 2 1.700.800 2.500 2 2.500 3.800H3.200c-1 0-1.600-.600-1.600-1.600Z" fill="#f2cc0c"/><path d="M3.500 17.800h3.200l-.7 3H4.200ZM9 17.800h3.200l-.7 3H9.700ZM17 17.800h3.200l-.7 3h-1.800Z" fill="#f2cc0c"/><path d="M9.600 11.300l2-2M11.800 13l2-2" stroke="#000" stroke-width="1.200"/>',
+  y: '<rect x="6" y="3" width="12" height="18" rx="2" fill="#f2cc0c"/>', s: '<rect x="6" y="3" width="12" height="18" rx="2" fill="#f0412c"/>',
+  r: '<path d="M5 5l14 14M19 5L5 19" stroke="#f0412c" stroke-width="4.500" stroke-linecap="round"/>',
+  c: '<path d="M7.500 22v-5.500L4 12.200c-1.200-1.600.9-3.300 2.200-1.800L8 12.300V5.600a1.400 1.400 0 0 1 2.800 0V4a1.400 1.400 0 0 1 2.800 0v1.400a1.400 1.400 0 0 1 2.800 0v2a1.300 1.300 0 0 1 2.600 0V15c0 2-1 2.800-1 4.200V22Z" fill="#6fd08c"/><path d="M7.500 18.600h10.500" stroke="#000" stroke-width="1.500"/>',
+  m: '<path d="M12 2l3 6.600 7.200.8-5.400 4.800 1.500 7.100L12 17.700l-6.300 3.600 1.500-7.100L1.800 9.400 9 8.600Z" fill="#f2cc0c"/>',
+};
+const ic = (k, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
+const EV = { g: 'Goal', og: 'Own goal', y: 'Warning', s: 'Red card, 2 min', r: 'Expelled', pm: 'Penalty missed' };
+const evText = e => e.k === 'g' && e.pn ? 'Penalty goal' : EV[e.k];
+const penMark = e => e.k === 'g' && e.pn ? ' (P)' : '';
+
+/* ---------- team badges ---------- */
+// Badge letters: first letter of the first two words (Mokattam Falcons = MF); a one-word name gives its first two letters.
+const autoLetters = n => { const w = String(n || '?').trim().split(/\s+/); return (w[1] ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
+const letters = t => (t.short || '').trim().slice(0, 2).toUpperCase() || autoLetters(t.name);
+// Team badge, black and white only: letters split by a slash on cards, plain letters in a disc where it is small.
+// Its two tones come from the CSS (--disc, --mark), so it turns black on yellow surfaces.
+function crest(t, s = 40, kit) {
+  const k = KITS[kit], box = `class="crest" width="${s}" height="${s}"${k ? ` style="--disc:${k[0]};--mark:${k[1]}"` : ''}`;
+  if (!t) return `<svg ${box} viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="#8a8a8a" stroke-width="3" stroke-dasharray="9 9"/></svg>`;
+  if (t.logo) return `<img ${box} src="${esc(Store.img(t.logo))}" alt="">`;
+  const L = letters(t), disc = '<circle class="disc" cx="50" cy="50" r="48"/>', at = (c, x, y) => `<text class="lt" x="${x}" y="${y}" font-size="38" text-anchor="middle">${esc(c)}</text>`;
+  const mid = s < 56 || L.length < 2 ? `<text class="lt w" x="50" y="65" font-size="42" text-anchor="middle">${esc(L)}</text>` : `<path class="cut" d="M66 12L34 88"/>${at(L[0], 31, 55)}${at(L[1], 69, 77)}`;
+  return `<svg ${box} viewBox="0 0 100 100" aria-hidden="true">${disc}${mid}</svg>`;
+}
+
+/* ---------- pictures and links ---------- */
+const httpsUrl = u => /^https:\/\/[^\s"'<>]+$/.test(u || '') ? u : '';
+// Drawn stand-ins until real photos are uploaded.
+const SCENES = [
+  '<path d="M0 190h400v110H0Z" fill="#0f3d22"/><path d="M200 190v110M130 190L60 300M270 190l70 110" stroke="#fff" stroke-opacity=".5" stroke-width="2"/><path d="M60 190V60M340 190V60" stroke="#555" stroke-width="6"/><path d="M30 40h60v24H30ZM310 40h60v24h-60Z" fill="#fff8d0"/><path d="M60 64L10 190h180ZM340 64L210 190h180Z" fill="#fff8d0" fill-opacity=".12"/>',
+  '<path d="M0 0h400v300H0Z" fill="#0f3d22"/><path d="M0 0h80v300H0ZM160 0h80v300h-80ZM320 0h80v300h-80Z" fill="#0c321c"/><circle cx="200" cy="150" r="72" fill="none" stroke="#fff" stroke-width="4"/><path d="M200 0v300" stroke="#fff" stroke-width="4"/><circle cx="200" cy="150" r="16" fill="#fff"/>',
+  '<path d="M0 230h400v70H0Z" fill="#0f3d22"/><path d="M70 230V70h260v160" fill="none" stroke="#fff" stroke-width="8"/><path d="M70 110h260M70 150h260M70 190h260M110 70v160M150 70v160M190 70v160M230 70v160M270 70v160M310 70v160" stroke="#fff" stroke-opacity=".25" stroke-width="2"/><circle cx="265" cy="120" r="17" fill="#f2cc0c"/>',
+  '<path d="M150 70h100v50a50 50 0 0 1-100 0ZM188 165h24v40h-24ZM155 205h90v22h-90Z" fill="#f2cc0c"/><path d="M150 85h-34c0 34 14 48 40 50M250 85h34c0 34-14 48-40 50" fill="none" stroke="#f2cc0c" stroke-width="9"/><path d="M60 60l8 14M330 50l-8 14M90 180l10-8M320 190l-10-8M50 130h12M340 120h12" stroke="#fff" stroke-width="5"/>',
+  '<path d="M0 240h400v60H0Z" fill="#0f3d22"/><g fill="#3a3a3a"><circle cx="110" cy="120" r="20"/><path d="M85 145h50v95H85Z"/><circle cx="290" cy="120" r="20"/><path d="M265 145h50v95h-50Z"/></g><g fill="#f2cc0c"><circle cx="200" cy="96" r="22"/><path d="M172 122h56v118h-56ZM172 122l-34-52 12-8 36 50ZM228 122l34-52-12-8-36 50Z"/></g>',
+  '<path d="M0 200h400v100H0Z" fill="#0f3d22"/><path d="M0 200C90 170 310 170 400 200" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"/><circle cx="200" cy="180" r="70" fill="#fff"/><path d="M200 150l28 20-10 34h-36l-10-34Z"/><path d="M200 110v40M133 168l39 2M267 168l-39 2M160 238l22-34M240 238l-22-34" stroke="#000" stroke-width="6"/>',
+];
+const pic = id => String(id).startsWith('ph:') ? 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><path fill="#101010" d="M0 0h400v300H0Z"/>${SCENES[+id.slice(3) % SCENES.length]}</svg>`) : String(id).startsWith('sp:') ? SP[id.slice(3)] || '' : Store.img(id);
+const sponsors = () => (T.S.sponsors || []).filter(s => s.logo || s.name);
+const spLogo = s => s.logo ? `<img class="spl ${s.logo.startsWith('sp:') ? '' : 'tile'}" src="${esc(pic(s.logo))}" alt="${esc(s.name)}">` : `<b>${esc(s.name)}</b>`;
+// The main sponsor if there is one, otherwise every sponsor in turn.
+const spNow = () => { const l = sponsors(); return l.find(s => s.main) || l[Math.floor(Date.now() / 6000) % l.length]; };
+const presented = () => sponsors().length ? `<div class="by"><span>Presented by</span><span data-by="1">${spLogo(spNow())}</span></div>` : '';
+const strip = () => sponsors().length ? `<section class="strip" aria-label="Sponsors">${sponsors().map(s => `<span>${spLogo(s)}</span>`).join('')}</section>` : '';
+
+/* ---------- live tables ---------- */
+const groupLive = g => T.live[g].rows.some(r => r.live);
+const move = r => r.mv > 0 ? '<i class="mv up" title="Moving up">▲</i>' : r.mv < 0 ? '<i class="mv dn" title="Moving down">▼</i>' : '';
+const liveTag = '<span class="tag">Live</span>';
+function groupTable(g, extra = '') {
+  const t = T.live[g];
+  return `<section class="tbl"><div class="row"><h2 class="gname sp">Group<b>${g}</b></h2>${groupLive(g) ? liveTag : ''}</div><table>${THEAD}<tbody>${t.rows.map((r, i) => tableRow(r, i, i < 2 ? 'q' : i === 2 ? 'm' : '')).join('')}</tbody></table>${tieNote(t.ties)}${extra}</section>`;
+}
+const thirdTable = () => `<section class="tbl"><div class="row"><h2 class="sp">Best third places</h2>${T.liveThird.rows.some(r => r.live) ? liveTag : ''}</div><p class="mute sm">Points, then goal difference, then goals scored. The top 4 reach the Round of 16.</p><table>${THEAD}<tbody>${T.liveThird.rows.map((r, i) => tableRow(r, i, i < 4 ? 'm' : '', r.g)).join('')}</tbody></table>${tieNote(T.liveThird.ties)}</section>`;
+
+/* ---------- match facts ---------- */
+const keeper = t => t && (t.players || []).find(p => p.gk && p.name);
+// Sides that finished the match without conceding. Walkovers don't count.
+const cleanSides = m => m.state !== 'done' || m.d.wo != null ? [] : [0, 1].filter(i => m.score[1 - i] === 0 && sideTeam(m, i));
+const cleanText = m => cleanSides(m).map(i => { const t = sideTeam(m, i), k = keeper(t); return `<div class="fact">${ic('c', 28)}<div><span class="mute sm">Clean sheet</span><div><b>${esc(k ? k.name : t.name)}</b>${k ? ` <span class="mute sm">${esc(t.name)}</span>` : ''}</div></div></div>`; }).join('');
+const motmText = m => { const p = m.d && player(m.d.motm); return p ? `<div class="fact gold">${face(p, p.team, 64, kitOf(m, (sideTeam(m, 1) || {}).id === p.team.id ? 1 : 0))}<div class="sp"><span class="sm">Man of the match</span><h3>${esc(p.name)}</h3><span class="mute sm">${esc(p.team.name)}</span></div>${ic('m', 34)}</div>` : ''; };
+const evList = (m, edit) => (m.d.ev || []).map((e, i) => {
+  const t = sideTeam(m, e.s), as = player(e.as);
+  return `<div class="ev"><b class="num">${minute(e.t)}</b><div><b>${esc(evName(e))}${penMark(e)}</b><div class="mute sm row" style="gap:6px">${ic(e.k, 15)}${evText(e)} · ${esc(t ? t.name : '')}</div>${as ? `<div class="mute sm row" style="gap:6px">${ic('a', 15)}Assist: ${esc(as.name)}</div>` : ''}</div>${edit ? `<button class="x" data-act="delev" data-id="${i}" aria-label="Delete">✕</button>` : crest(t, 28)}</div>`;
+}).reverse().join('');
+
+/* ---------- FootFit TV: one match at a time, with a commentator ----------
+   A viewer is either on the score or inside the video, never both: the video runs late, so the score would give the goals away. */
+const tvSet = () => T.S.tv || {};
+const tvOn = () => tvSet().on || (T.S.demo ? Object.fromEntries(T.matches.filter(m => m.court === 1).map(m => [m.id, 1])) : {});
+const isTv = m => !IS_REF && !!tvOn()[m.id];
+const tvNow = () => T.matches.find(m => m.state === 'live' && isTv(m)), tvNext = () => T.matches.filter(m => m.state === 'next' && isTv(m)).sort(byOrder)[0];
+const tvReady = () => !!httpsUrl(tvSet().url) || !!T.S.demo;
+const TVI = '<svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.500v13l11-6.500Z" fill="currentColor"/></svg>';
+const tvBtn = m => m === tvNow() && tvReady() ? `<button class="watch" data-act="tv">${TVI}Watch on FootFit TV</button>` : '';
+const tvTag = m => m.state !== 'done' && isTv(m) ? '<span class="tvt">TV</span>' : '';
+function tvOpen() {
+  const url = httpsUrl(tvSet().url), id = (/(?:youtu\.be\/|[?&]v=|\/live\/|\/embed\/)([\w-]{11})/.exec(url) || [])[1];
+  if (url && (!id || window.claude)) return void window.open(url, '_blank', 'noopener');   // a page inside Claude can't show YouTube
+  if (document.querySelector('.tv')) return;
+  document.querySelectorAll('.goal').forEach(x => x.remove());
+  const el = document.createElement('div');
+  el.className = 'tv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'FootFit TV');
+  el.innerHTML = `<div class="tvh"><img src="${MARK}" alt=""><b>FootFit <i>TV</i></b><span class="sp"></span><button data-tvx>Back to score</button></div>
+    <div class="scr">${id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0" title="FootFit TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>` : '<video src="intro.mp4" muted loop playsinline autoplay></video><span class="trial">Trial video</span>'}</div>
+    <div class="tvi"></div>`;
+  // Outside the page itself, so a new goal or card never restarts the video.
+  document.body.append(el); document.documentElement.classList.add('tving');
+  el.querySelector('[data-tvx]').addEventListener('click', () => history.back());
+  history.pushState({ tv: 1 }, ''); tvSync(); el.querySelector('[data-tvx]').focus();
+}
+function tvClose() { const el = document.querySelector('.tv'); if (el) { el.remove(); document.documentElement.classList.remove('tving'); render(); } }
+addEventListener('popstate', tvClose);
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.tv')) history.back(); });
+function tvSync() {
+  const box = document.querySelector('.tvi'); if (!box) return;
+  const m = tvNow(), n = tvNext(), side = (x, i) => `<div class="side">${sideArt(x, i, 72)}<span>${esc(sideName(x, i))}</span></div>`, by = esc(tvSet().voice || '');
+  const html = (m ? `<div class="tvm">${side(m, 0)}<span class="mute">${esc(matchName(m))}<br>Court ${m.court}</span>${side(m, 1)}</div>${by ? `<p>Commentary: <b>${by}</b></p>` : ''}<p class="mute sm">The score is hidden here, so no goal is given away before you see it.</p>` : '<p>The next match starts soon.</p>')
+    + (n ? `<div class="tvn"><span class="mute sm">Next on FootFit TV, ${esc(time12(n.min))}</span><b>${esc(sideName(n, 0))} v ${esc(sideName(n, 1))}</b></div>` : '') + strip();
+  if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+}
+// Shoot-out kicks in order, with the taker's name. They count for nobody's goals or clean sheets.
+function shootout(m) {
+  const p = m.d && m.d.pen;
+  if (!p) return '';
+  const kick = (k, i) => p[k][i] === undefined ? '<span class="mute">-</span>' : `${ic(p[k][i] ? 'g' : 'pm', 20)}<span>${esc(evName({ p: (p[k + 'p'] || [])[i] }))}</span>`;
+  return `${heads('Penalty shoot-out', `<b class="rs">${penText(m).join(' : ')}</b>`)}<div class="so"><b></b><b>${esc(sideName(m, 0))}</b><b>${esc(sideName(m, 1))}</b>${Array.from({ length: Math.max(p.h.length, p.a.length) }, (_, i) => `<span class="mute num">${i + 1}</span><div>${kick('h', i)}</div><div>${kick('a', i)}</div>`).join('')}</div>`;
+}
+function pMatch() {
+  const m = T.byId[param];
+  if (!m) return '<div class="empty">Match not found.</div>';
+  const run = [0, 0], tl = [...(m.d && m.d.ev || [])].sort((a, b) => a.t - b.t).map(e => {
+    const goal = e.k === 'g' || e.k === 'og', side = e.k === 'og' ? 1 - e.s : e.s, as = player(e.as);
+    if (goal) run[side]++;
+    const txt = `<div class="tx"><b>${esc(evName(e))}${penMark(e)}</b>${goal ? ` <span class="rs num">${run.join(' : ')}</span>` : ''}<div class="mute sm">${evText(e)}</div>${as ? `<div class="mute sm as">${ic('a', 14)} ${esc(as.name)}</div>` : ''}</div>`;
+    return `<li class="s${side}">${txt}<span class="mi">${ic(e.k, 20)}<b class="num">${minute(e.t)}</b></span></li>`;
+  }).reverse().join('');
+  const squad = i => { const t = sideTeam(m, i); return `<div><h3 class="row">${kitOf(m, i) ? shirt('', kitOf(m, i), 48) : crest(t, 30)}<span>${esc(sideName(m, i))}</span></h3>${(t && t.players || []).filter(p => p.name).map(p => `<div class="sq"><b class="num">${esc(p.n)}</b><span>${esc(p.name)}${p.gk ? ' <span class="mute">GK</span>' : ''}${p.cap ? ' <span class="mute">C</span>' : ''}</span></div>`).join('')}</div>`; };
+  const pen = penText(m);
+  return `<div class="row"><button class="btn o" data-act="back">Back</button><div class="sp"><b>${esc(matchName(m))}</b><div class="mute sm">${esc(dateText(m.date))} · ${esc(time12(m.min))} · Court ${m.court}</div></div></div>
+  <section class="live hero ${m.state === 'live' ? '' : 'soon'}"><div class="meta"><span>${m.state === 'live' ? 'Being played now' : m.state === 'done' ? (m.d.wo != null ? 'Walkover' : 'Full time') : 'Not started'}</span>${m.state === 'live' ? `<span class="clock num" data-clock="${m.id}"></span>` : ''}</div>${versus(m, 112)}${pen ? `<p class="mid">(${pen.join(' : ')} pens)</p>` : ''}${m.state === 'live' ? `<div class="bar"><i data-bar="${m.id}"></i></div>` : ''}</section>
+  ${m.d && m.d.wo != null ? `<p class="mute">Awarded 3 : 0. ${esc(sideName(m, m.d.wo))} withdrew.</p>` : ''}
+  ${voteBox(m)}
+  ${tvBtn(m)}${Store.canEdit !== false && m.state !== 'done' ? `<button class="btn o w" data-act="tvpick" data-id="${m.id}" aria-pressed="${isTv(m)}">${isTv(m) ? 'Remove from FootFit TV' : 'Show this match on FootFit TV'}</button>` : ''}${motmText(m)}${cleanText(m)}
+  ${shootout(m)}${m.d ? `${heads('Timeline')}<ol class="tl">${m.state === 'done' ? '<li class="edge">Full time</li>' : ''}${tl}<li class="edge">Kick-off</li></ol>` : ''}
+  ${m.group ? groupTable(m.group) : ''}${heads('Squads')}<div class="squads">${squad(0)}${squad(1)}</div>${strip()}`;
+}
+
+/* ---------- statistics ---------- */
+function tally() {
+  const g = {}, a = {}, c = {}, k = {}, b = {}, add = (o, id, n = 1) => { if (id) o[id] = (o[id] || 0) + n; };
+  let goals = 0, played = 0;
+  T.matches.forEach(m => {
+    if (!m.d) return;
+    if (m.state === 'done') played++;
+    if (m.d.wo != null) return;
+    goals += m.score[0] + m.score[1];
+    if (m.state === 'done' && player(m.d.motm)) add(b, m.d.motm);
+    cleanSides(m).forEach(i => add(k, sideTeam(m, i).id));
+    (m.d.ev || []).forEach(e => {
+      if (e.k === 'g' && player(e.as)) add(a, e.as);
+      if (!player(e.p)) return;
+      if (e.k === 'g') add(g, e.p);
+      add(c, e.p.split('-')[0], { y: 1, s: 2, r: 4 }[e.k] || 0);
+    });
+  });
+  const sort = o => Object.entries(o).sort((x, y) => y[1] - x[1]);
+  return { g: sort(g), a: sort(a), b: sort(b), k: sort(k), c, goals, played };
+}
+let statTab = 'g';
+const STATS = { g: ['Goals', 'g', 'Top scorer so far'], a: ['Assists', 'a', 'Most assists so far'], k: ['Clean sheets', 'c', 'Most clean sheets so far'], b: ['Man of match', 'm', 'Most awards so far'], f: ['Fair play', 'y', ''] };
+function pStats() {
+  const s = tally(), tabs = `<div class="seg">${Object.entries(STATS).map(([k, x]) => `<button class="${k === statTab ? 'on' : ''}" data-act="stat" data-id="${k}" aria-pressed="${k === statTab}">${x[0]}</button>`).join('')}</div>`;
+  const [name, icon, best] = STATS[statTab];
+  if (statTab === 'f') {
+    const fair = teams().filter(t => slotOfTeam(t.id)).sort((x, y) => (s.c[x.id] || 0) - (s.c[y.id] || 0));
+    return `${tabs}${heads('Fair play')}<p class="mute sm">Fewest points is best: warning 1, red card 2, expelled 4.</p><div class="rank">${fair.map(t => `<div class="row">${crest(t, 36)}<b class="sp">${esc(t.name)}</b><span class="g">${s.c[t.id] || 0}</span></div>`).join('')}</div>`;
+  }
+  const list = s[statTab], who = id => {
+    if (statTab !== 'k') { const p = player(id); return { n: p.name, t: p.team, f: z => face(p, p.team, z) }; }
+    const t = { id, ...Store.data.teams[id] }, p = keeper(t); return { n: p ? p.name : t.name, t, f: z => p ? face(p, t, z) : crest(t, z) };
+  };
+  if (!list.length) return `${tabs}<div class="empty"><h3>${name}</h3><p>The list starts with the first matches.</p></div>`;
+  const lead = list.filter(x => x[1] === list[0][1]).length, top = who(list[0][0]);
+  let rk = 0, prev = null;
+  const rows = list.slice(0, 15).map(([id, n], i) => {
+    const p = who(id);
+    if (n !== prev) { rk = i + 1; prev = n; }
+    return `<div class="row"><span class="pos ${rk === 1 ? 'q' : ''}">${rk}</span>${p.f(40)}<div class="sp"><b>${esc(p.n)}</b><div class="mute sm">${esc(p.t.name)}</div></div><span class="g">${n}</span></div>`;
+  }).join('');
+  return `${tabs}<section class="boot">${lead === 1 ? top.f(92) : ic(icon, 54)}<div class="sp"><p style="font-weight:600">${lead === 1 ? best : 'Shared lead'}</p><h2>${lead === 1 ? esc(top.n) : `${lead} players level`}</h2>${lead === 1 ? `<p class="mute">${esc(top.t.name)}</p>` : ''}</div><span class="g">${list[0][1]}</span></section>
+  <p class="mute">Goals: ${s.goals}. Matches finished: ${s.played}.</p><div class="rank">${rows}</div>`;
+}
+
+/* ---------- more: gallery, sponsors, about ---------- */
+const albums = () => T.S.albums || [];
+function pMore() {
+  const cover = albums().flatMap(a => a.photos || [])[0], about = T.S.about || {};
+  return `<button class="door" data-go="gallery" ${cover ? `style="background-image:linear-gradient(90deg,rgba(0,0,0,.85),rgba(0,0,0,.25)),url('${esc(pic(cover))}')"` : ''}><h2>Gallery</h2><span>${albums().length} tournaments</span></button>
+  <button class="door" data-go="fans"><h2>Fan votes</h2><span>${fan() ? esc(fan().name) : 'Vote and win'}</span></button>
+  <button class="door" data-go="profile"><h2>My profile</h2><span>${favTeams().length || favPlayers().length ? favNames() : 'Your favourites and votes'}</span></button>
+  <button class="door" data-go="sponsors"><h2>Sponsors</h2><span class="doors">${sponsors().slice(0, 4).map(spLogo).join('')}</span></button>
+  <button class="door" data-go="about"><h2>About FootFit</h2><span>${about.insta ? '@' + esc(about.insta) : 'The academy'}</span></button>
+  <button class="door" data-act="rules"><h2>Tournament rules</h2><span>Format, cards and conduct</span></button>
+  ${Store.canEdit !== false ? '<button class="btn o w" data-go="admin">Manage tournament</button>' : ''}`;
+}
+const backRow = (t, x = '') => `<div class="row"><button class="btn o" data-act="back">Back</button><h1 class="sp" style="font-size:26px">${t}</h1>${x}</div>`;
+const pGallery = () => backRow('Gallery') + (albums().map(a => `<button class="album" data-go="album-${esc(a.id)}"><div class="thumbs">${(a.photos || []).slice(0, 3).map(p => `<img src="${esc(pic(p))}" alt="">`).join('')}</div><div class="row"><h2 class="sp">${esc(a.title)}</h2><span class="mute sm">${(a.photos || []).length} photos</span></div>${a.champ ? `<p class="mute">Champions: <b style="color:var(--ink)">${esc(a.champ)}</b></p>` : ''}</button>`).join('') || '<div class="empty">No albums yet.</div>');
+function pAlbum() {
+  const a = albums().find(a => a.id === param);
+  if (!a) return backRow('Gallery') + '<div class="empty">Album not found.</div>';
+  const v = httpsUrl(a.video);
+  return backRow(esc(a.title)) + (a.champ || a.scorer ? `<div class="grid">${a.champ ? `<div class="fact gold">${ic('m', 30)}<div><span class="sm">Champions</span><h3>${esc(a.champ)}</h3></div></div>` : ''}${a.scorer ? `<div class="fact">${ic('g', 30)}<div><span class="mute sm">Top scorer</span><h3>${esc(a.scorer)}</h3></div></div>` : ''}</div>` : '')
+    + (v ? `<a class="btn y w" href="${esc(v)}" target="_blank" rel="noopener">Watch the highlights</a>` : '')
+    + `<div class="photos">${(a.photos || []).map((p, i) => `<button data-act="photo" data-id="${i}" aria-label="Open photo ${i + 1}"><img src="${esc(pic(p))}" alt="" loading="lazy"></button>`).join('') || '<div class="empty">Photos will be added soon.</div>'}</div>`;
+}
+const pSponsors = () => backRow('Sponsors') + `<div class="spage">${sponsors().map(s => { const u = httpsUrl(s.url), x = `${spLogo(s)}<span class="mute sm">${esc(s.name)}${s.main ? ' · Main sponsor' : ''}</span>`; return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${x}</a>` : `<div>${x}</div>`; }).join('') || '<div class="empty">No sponsors yet.</div>'}</div>`;
+function pAbout() {
+  const a = T.S.about || {}, wa = String(a.wa || '').replace(/\D/g, '');
+  return backRow('About FootFit') + `<section class="about"><img src="${MARK}" alt=""><img class="word" src="${WORD}" alt="FootFit">${String(a.text || '').split('\n').filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('')}</section>
+  <div class="nums"><div><b>24</b><span>teams</span></div><div><b>${T.matches.length}</b><span>matches</span></div><div><b>${T.S.dates.length}</b><span>Fridays</span></div></div>
+  ${a.insta ? `<a class="btn y w" href="https://www.instagram.com/${encodeURIComponent(a.insta)}" target="_blank" rel="noopener">Instagram @${esc(a.insta)}</a>` : ''}${wa ? `<a class="btn w" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<p class="mute">Matches are played at ${esc(T.S.venue)}.</p>`;
+}
+
+/* ---------- organiser panels for the new parts ---------- */
+const field = (path, label, v, x = '') => `<label class="f" for="f-${path}">${label}<input id="f-${path}" data-path="${path}" value="${esc(v)}" ${x}></label>`;
+const pick2 = (k, label, opts, v) => `<label class="f" for="t-${k}">${label}<select id="t-${k}" data-t="${k}">${opts.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
+function managePanels() {
+  const ab = T.S.about || {};
+  return `<section class="panel">${heads('Sponsors')}<p class="mute sm">The main sponsor stays at the top of Live. With no main sponsor, all of them take turns.</p>${(T.S.sponsors || []).map((s, i) => `<div class="mrow"><label class="up spup">${s.logo ? spLogo(s) : '<span class="mute sm">Add logo</span>'}<input type="file" id="sl-${i}" accept="image/*" data-simg="${i}" aria-label="Sponsor logo"></label>${field(`sponsors.${i}.name`, 'Name', s.name, 'maxlength="30"')}${field(`sponsors.${i}.url`, 'Link', s.url, 'placeholder="https://" inputmode="url"')}<div class="row"><button class="btn ${s.main ? 'y' : 'o'} sp" data-act="spmain" data-id="${i}" aria-pressed="${!!s.main}">Main sponsor</button><button class="btn o" data-act="spdel" data-id="${i}">${armed === 'sp' + i ? 'Press again' : 'Remove'}</button></div></div>`).join('')}<button class="btn" data-act="spadd">+ New sponsor</button></section>
+  <section class="panel">${heads('FootFit TV')}<p class="mute sm">One YouTube live for the whole night. To choose the matches it shows, open a match from the schedule.</p><div class="form">${field('tv.url', 'YouTube live link', (T.S.tv || {}).url, 'placeholder="https://" inputmode="url"')}${field('tv.voice', 'Commentator', (T.S.tv || {}).voice, 'maxlength="40"')}</div></section>
+  <section class="panel">${heads('Gallery')}${albums().map((a, i) => `<div class="mrow"><div class="form">${field(`albums.${i}.title`, 'Title', a.title, 'maxlength="40"')}${field(`albums.${i}.champ`, 'Champions', a.champ, 'maxlength="40"')}${field(`albums.${i}.scorer`, 'Top scorer', a.scorer, 'maxlength="40"')}${field(`albums.${i}.video`, 'Highlights link', a.video, 'placeholder="https://" inputmode="url"')}</div><div class="photos sm4">${(a.photos || []).map((p, j) => `<button data-act="phdel" data-id="${i}-${j}" aria-label="Remove photo ${j + 1}"><img src="${esc(pic(p))}" alt=""><span>${armed === `ph${i}-${j}` ? 'Again' : '✕'}</span></button>`).join('')}</div><label class="up btn">Add photos<input type="file" multiple id="gal-${i}" accept="image/*" data-gal="${i}"></label></div>`).join('')}<button class="btn" data-act="aladd">+ New album</button></section>
+  <section class="panel">${heads('About FootFit')}<label class="f" for="f-about">Text<textarea id="f-about" data-path="about.text" rows="5" maxlength="900">${esc(ab.text)}</textarea></label><div class="form">${field('about.insta', 'Instagram name', ab.insta, 'maxlength="40"')}${field('about.wa', 'WhatsApp number with country code', ab.wa, 'inputmode="tel" maxlength="20"')}</div></section>`;
+}
+const setPath = (o, path, v) => { const k = path.split('.'); k.slice(0, -1).forEach((x, i) => { if (!o[x]) o[x] = /^\d+$/.test(k[i + 1]) ? [] : {}; o = o[x]; }); o[k[k.length - 1]] = v; };
+
+/* ---------- opening: the Flow video, with the title and the real sponsor logos laid over its last second ---------- */
+function intro() {
+  if (IS_REF) return;
+  document.querySelector('.intro')?.remove();
+  const el = document.createElement('div');
+  el.className = 'intro';
+  el.innerHTML = `<img src="intro-end.jpg" alt=""><video muted playsinline preload="auto" aria-hidden="true"></video><div class="over"><div class="ttl"><p>RAMADAN <b>2027</b></p><p>TOURNAMENT</p></div><div class="sps"></div></div><button type="button">Skip</button>`;
+  const v = el.querySelector('video'), end = () => { el.classList.add('out'); setTimeout(() => el.remove(), 320); };
+  const last = () => {
+    if (el.classList.contains('last')) return;
+    el.querySelector('.sps').innerHTML = sponsors().slice(0, 4).map(spLogo).join('');
+    el.classList.add('last');
+    setTimeout(end, 3000);
+  };
+  // Where the video can't play (power saving, slow connection, reduced motion) the closing picture is shown instead.
+  const still = () => { if (el.classList.contains('last')) return; clearTimeout(stuck); v.remove(); el.classList.add('still'); last(); };
+  let stuck = setTimeout(still, 6000), blob = false;
+  // Some phones refuse a video the server can't send in pieces: load it whole and try once more.
+  const whole = async () => {
+    if (blob) return still();
+    blob = true;
+    try { v.src = URL.createObjectURL(await (await fetch('intro.mp4')).blob()); await v.play(); } catch { still(); }
+  };
+  v.muted = true;
+  v.addEventListener('playing', () => { clearTimeout(stuck); el.classList.add('on'); });
+  v.addEventListener('waiting', () => { clearTimeout(stuck); stuck = setTimeout(still, 5000); });
+  v.addEventListener('timeupdate', () => { if (v.currentTime >= 5.15) last(); });
+  v.addEventListener('ended', last);
+  el.addEventListener('click', end);
+  document.body.append(el);
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return still();
+  v.src = 'intro.mp4';
+  v.play().catch(e => { if (el.isConnected) e.name === 'NotAllowedError' ? still() : whole(); });
+}
+
+/* ---------- profile: the favourites belong to the fan's account ---------- */
+const favs = () => { const f = fan() || {}; return { t: f.t || [], p: f.p || [] }; };
+const isFav = (k, id) => !IS_REF && favs()[k].includes(id);
+let wantFav = null;
+function toggleFav(k, id) {
+  const f = fan(), l = favs()[k];
+  if (!f) { wantFav = { k, id, back: sheet }; return show({ t: 'signin' }); }
+  f[k] = l.includes(id) ? l.filter(x => x !== id) : [...l, id];
+  setFan(f); render();
+}
+const star = (on, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.300 6.900.8-5.100 4.700 1.400 6.800L12 17.700l-6.100 3.400 1.400-6.800-5.100-4.700 6.900-.8Z" fill="${on ? '#f2cc0c' : 'none'}" stroke="${on ? '#f2cc0c' : 'currentColor'}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const favTeams = () => favs().t.map(id => Store.data.teams[id] && { id, ...Store.data.teams[id] }).filter(Boolean);
+const favPlayers = () => favs().p.map(player).filter(Boolean);
+const favNames = () => { const n = [...favTeams(), ...favPlayers()].map(x => x.name); return esc(n.slice(0, 2).join(', ')) + (n.length > 2 ? ` and ${n.length - 2} more` : ''); };
+const matchesOf = id => { const s = slotOfTeam(id); return T.matches.filter(m => [0, 1].some(i => sideTeam(m, i)?.id === id) || s && (m.hs === s || m.as === s)).sort(byOrder); };
+// What is coming for every favourite, one row a match: being played first, then by time.
+function myNext() {
+  const by = {};
+  [...favTeams().map(t => [t.id]), ...favPlayers().map(p => [p.team.id, p.name])].forEach(([id, name]) => {
+    const ms = matchesOf(id), m = ms.find(m => m.state === 'live') || ms.find(m => m.state === 'next');
+    if (m) { const r = by[m.id] = by[m.id] || { m, who: [] }; if (name) r.who.push(name); }
+  });
+  return Object.values(by).sort((a, b) => (b.m.state === 'live') - (a.m.state === 'live') || byOrder(a.m, b.m));
+}
+const shortDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const nextRow = ({ m, who = [], note = '' }) => {
+  const on = m.state === 'live', nm = i => { const t = sideTeam(m, i); return `${esc(sideName(m, i))}${t && isFav('t', t.id) ? ' ' + star(true, 13) : ''}`; };
+  return `<button class="nx ${on ? 'on' : ''}" data-act="match" data-id="${m.id}"><span class="w">${on ? `<b>${m.score.join(' : ')}</b><small>Live <span class="num" data-clock="${m.id}"></span></small>` : m.state === 'done' ? `<b>${m.score.join(' : ')}</b><small>${esc(shortDate(m.date))}</small>` : `<b>${esc(time12(m.min))}</b><small>${esc(shortDate(m.date))}</small>`}</span><span class="sp"><b>${nm(0)} <i>v</i> ${nm(1)}</b><small>${esc(matchName(m))} · Court ${m.court}${who.length ? ` · ${star(true, 12)} ${esc(who.join(', '))}` : ''}</small>${note}</span></button>`;
+};
+function myStrip() {
+  if (!fan()) return `<button class="nx add" data-act="signin">${star(false, 22)}<span class="sp"><b>Follow your team</b><small>Sign in, choose a favourite and see its next match here</small></span></button>`;
+  const any = favTeams().length || favPlayers().length, ns = myNext();
+  if (!any) return `<button class="nx add" data-go="teams">${star(false, 22)}<span class="sp"><b>Follow your team</b><small>Choose a favourite and see its next match here</small></span></button>`;
+  return `<section class="mine">${heads('My matches', '<button class="lnk" data-go="profile">See all</button>')}${ns.slice(0, 3).map(nextRow).join('') || '<p class="mute">No coming match for your favourites yet.</p>'}</section>`;
+}
+// Settings of the account. Trial: only the choice is kept; sending needs the server and the public link.
+function sheetSettings() {
+  const f = fan(); if (!f) return sheetTop('Settings');
+  return sheetTop('Settings') + `<h3>Match reminders</h3><p class="mute">Get a notification before your favourites play.</p><div class="seg">${[[0, 'Off'], [15, '15 min'], [30, '30 min']].map(([v, n]) => `<button class="${(f.rem || 0) === v ? 'on' : ''}" data-act="remind" data-v="${v}" aria-pressed="${(f.rem || 0) === v}">${n}</button>`).join('')}</div><p class="mute sm">Trial version: your choice is saved, but notifications are not sent yet.</p><button class="btn o w" data-act="fanout">${armed === 'fanout' ? 'Press again: this deletes your votes and favourites' : 'Sign out'}</button>`;
+}
+let myTab = 'm';
+const GEAR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>';
+function pProfile() {
+  const f = fan();
+  if (!f) return '<h1>My profile</h1><section class="panel"><h2>Your account</h2><p class="mute">Sign in to choose your favourite teams and players, see when they play, and vote on matches.</p><button class="btn y w" data-act="signin">Sign in</button></section>';
+  const ts = favTeams(), ps = favPlayers(), any = ts.length + ps.length, me = fanTable().find(x => x.me) || { r: 0 }, sent = Object.keys(f.v).length;
+  const top = `<div class="me"><span class="av">${esc(autoLetters(f.name))}</span><div class="sp"><h1>${esc(f.name)}</h1><p class="mute sm">${any} ${any === 1 ? 'favourite' : 'favourites'} · ${sent} ${sent === 1 ? 'vote' : 'votes'}</p></div><button class="x" data-act="settings" aria-label="Settings">${GEAR}</button></div>
+  <div class="seg">${[['m', 'Matches'], ['f', 'Favourites'], ['v', 'Votes']].map(([k, n]) => `<button class="${myTab === k ? 'on' : ''}" data-act="mytab" data-id="${k}" aria-pressed="${myTab === k}">${n}</button>`).join('')}</div>`;
+  const list = (t, rows) => rows.length ? `<section class="mine"><h2>${t}</h2>${rows.map(nextRow).join('')}</section>` : '';
+  if (myTab === 'v') {
+    const mine = Object.keys(f.v).map(id => T.byId[id]).filter(Boolean).sort(byOrder), pick = m => f.v[m.id] === 2 ? 'Draw' : esc(sideName(m, f.v[m.id]));
+    const row = m => { const x = voteResult(m); return { m, note: `<small class="yv ${x == null ? '' : x === f.v[m.id] ? 'ok' : 'no'}">Your vote: ${pick(m)}${x == null ? '' : x === f.v[m.id] ? ' · Right' : ' · Wrong'}</small>` }; };
+    return top + `<button class="nx" data-go="fans"><span class="w"><b>${me.r}</b><small>correct</small></span><span class="sp"><b>${me.r ? `You are in place ${me.k}` : 'No correct votes yet'}</b><small>See all fans and the open matches</small></span></button>`
+      + (sent ? list('Waiting', mine.filter(m => m.state !== 'done').map(row)) + list('Finished', mine.filter(m => m.state === 'done').reverse().map(row)) : '<div class="empty"><h3>You have not voted yet</h3><button class="btn y" data-go="fans">Vote now</button></div>');
+  }
+  if (!any) return top + '<div class="empty"><h3>Follow your team</h3><p>Open a team and press the star. You can also choose players.</p><button class="btn y" data-go="teams">Choose from the teams</button></div>';
+  if (myTab === 'f') {
+    const y = tally(), n = (k, id) => (y[k].find(x => x[0] === id) || [0, 0])[1];
+    const row = (k, x, team, art, sub) => `<div class="fp"><button class="row sp" data-act="team" data-id="${team}">${art}<span class="sp"><b>${esc(x.name)}</b><small>${sub}</small></span></button><button class="x" data-act="fav" data-k="${k}" data-id="${x.id}" aria-label="Remove ${esc(x.name)} from favourites">${star(true, 22)}</button></div>`;
+    return top + (ts.length ? `<section class="mine"><h2>Teams</h2>${ts.map(t => { const s = slotOfTeam(t.id); return row('t', t, t.id, crest(t, 48), s ? `Group ${s[0]}` : 'Waiting for the draw'); }).join('')}</section>` : '')
+      + (ps.length ? `<section class="mine"><h2>Players</h2>${ps.map(p => row('p', p, p.team.id, face(p, p.team, 48), `${esc(p.team.name)} · ${n('g', p.id)} goals`)).join('')}</section>` : '')
+      + '<button class="btn w" data-go="teams">Add a team or a player</button>';
+  }
+  const ns = myNext(), all = [...new Set([...ts.map(t => t.id), ...ps.map(p => p.team.id)].flatMap(matchesOf))].sort(byOrder);
+  return top + (list('Next', ns) || '<p class="mute">No coming match for your favourites yet.</p>')
+    + list('Later', all.filter(m => m.state === 'next' && !ns.some(x => x.m === m)).map(m => ({ m }))) + list('Results', all.filter(m => m.state === 'done').reverse().map(m => ({ m })));
+}
+
+/* ---------- fans: one account, one vote a match, closed at kick-off ----------
+   Trial: the account and its votes stay on this phone, and the other fans are made up.
+   The public version needs a server for Google sign-in, for counting, and to refuse votes after kick-off. */
+const fan = () => { if (SB) return Cloud.me; try { return JSON.parse(localStorage.ffFan); } catch { return null; } };
+const setFan = f => { if (SB) { Cloud.me = f; if (f) Cloud.saveFan(f).catch(cloudFail); return; } try { f ? localStorage.ffFan = JSON.stringify(f) : localStorage.removeItem('ffFan'); } catch {} };
+// The change shows at once; if the server refuses it, the page goes back to what the server has.
+function warnTop(text) { render(); const w = document.createElement('div'); w.className = 'warn'; w.setAttribute('role', 'alert'); w.textContent = text; $('main')?.prepend(w); }
+function cloudFail(e) {
+  Cloud.start().catch(() => {}).then(() => { warnTop(e.code === 'unavailable' ? 'Not saved: no connection. Try again.' : /closed/.test(e.message) ? 'Voting is closed: the match has started.' : 'Not saved. Sign in again.'); });
+}
+// Google opens in this window, so what the fan was about to do is kept until the page comes back.
+function fanGoogle() {
+  sessionStorage.ffWant = JSON.stringify({ v: wantVote, f: wantFav && { k: wantFav.k, id: wantFav.id } }); sessionStorage.ffBack = '#' + place();
+  Cloud.google();
+}
+function fanBack() {
+  try { const w = JSON.parse(sessionStorage.ffWant || '{}'); wantVote = w.v || null; wantFav = w.f || null; } catch {}
+  delete sessionStorage.ffWant;
+  if (Cloud.failed) { wantVote = wantFav = null; return warnTop("Google sign-in did not finish. Try again."); }
+  if (!Cloud.isFan()) return;
+  go(location.hash.slice(1) || HOME, true);
+  if (Cloud.me) fanWants(); else { show({ t: 'signin', a: 1 }); const el = document.getElementById('fanname'); el.value = Cloud.user.user_metadata?.full_name || ''; el.focus(); }
+}
+let wantVote = null;
+const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; return (h ^ (h >>> 15)) >>> 0; };
+const canVote = m => m.state === 'next' && !!sideTeam(m, 0) && !!sideTeam(m, 1);
+// 0 and 1 are the two teams, 2 is a draw, which only group matches can have.
+const voteResult = m => m.state !== 'done' ? null : m.st !== 'groups' ? m.win : m.score[0] === m.score[1] ? 2 : m.score[0] > m.score[1] ? 0 : 1;
+const FANS = ['Omar Hany', 'Youssef Adel', 'Nour Khaled', 'Karim Fathy', 'Salma Tarek', 'Hassan Magdy', 'Mariam Sherif', 'Ali Mostafa'];
+const demoPick = (n, m) => hash(n + m.id) % (m.st === 'groups' ? 3 : 2);
+function voteShare(m, mine) {
+  if (SB) { const n = Cloud.counts[m.id] || [0, 0, 0], sum = n[0] + n[1] + n[2] || 1, p = n.map(x => Math.round(x / sum * 100)); if (n[0] + n[1] + n[2]) p[p[0] >= p[1] ? 0 : 1] += 100 - p[0] - p[1] - p[2]; return { p, sum: n[0] + n[1] + n[2] }; }
+  const n = [0, 1, 2].map(i => i === 2 && m.st !== 'groups' ? 0 : T.S.demo ? 20 + hash(m.id + i) % (i === 2 ? 40 : 90) : 0);
+  if (mine != null) n[mine]++;
+  const sum = n[0] + n[1] + n[2] || 1, p = n.map(x => Math.round(x / sum * 100));
+  p[0] += 100 - p[0] - p[1] - p[2];
+  return { p, sum };
+}
+function voteBox(m) {
+  if (!sideTeam(m, 0) || !sideTeam(m, 1)) return '';
+  const f = fan(), mine = f && f.v[m.id], open = canVote(m), order = m.st === 'groups' ? [0, 2, 1] : [0, 1];
+  const name = i => i === 2 ? 'Draw' : esc(sideName(m, i));
+  if (open && mine == null) return `<div class="vote"><p>Who will win?</p><div class="opts">${order.map(i => `<button data-act="vote" data-id="${m.id}" data-v="${i}">${name(i)}</button>`).join('')}</div></div>`;
+  const { p, sum } = voteShare(m, mine), res = voteResult(m), tag = open ? 'Change it until kick-off' : 'Voting closed';
+  const said = mine == null ? '' : res == null ? 'Your vote' : res === mine ? 'Your vote was right' : 'Your vote was wrong';
+  return `<div class="vote"><p>${said || 'Fans’ votes'}<span>${tag}</span></p><div class="opts">${order.map(i => `<${open ? `button data-act="vote" data-id="${m.id}" data-v="${i}" aria-pressed="${mine === i}"` : 'div'} class="res ${mine === i ? 'me' : ''} ${res === i ? 'won' : ''}"><i style="width:${p[i]}%"></i><span>${name(i)}</span><b>${p[i]}%</b></${open ? 'button' : 'div'}>`).join('')}</div><small>${sum} votes</small></div>`;
+}
+const withVote = m => m.state === 'next' ? `<div class="fv">${fixture(m)}${voteBox(m)}</div>` : fixture(m);
+function castVote(id, v) {
+  const m = T.byId[id], f = fan();
+  if (!m || !canVote(m)) return show({ t: 'closed' });   // kick-off came while the page was open
+  if (!f) { wantVote = { id, v }; return show({ t: 'signin' }); }
+  if (SB) {
+    const n = Cloud.counts[id] = [...(Cloud.counts[id] || [0, 0, 0])];
+    if (f.v[id] != null) n[f.v[id]]--;
+    n[v]++; f.v[id] = v; Cloud.vote(id, v).catch(cloudFail); return render();
+  }
+  f.v[id] = v; setFan(f); render();
+}
+function fanSignIn() {
+  const el = document.getElementById('fanname'), name = el.value.trim().replace(/\s+/g, ' ');
+  if (name.split(' ').length < 2 || name.length < 5) { document.getElementById('fanerr').textContent = 'Write your first and last name'; return el.focus(); }
+  el.blur();
+  if (SB) { const f = { name, v: {}, t: [], p: [] }; return Cloud.saveFan(f).then(() => { Cloud.me = f; fanWants(); Store.refresh(); }, e => { document.getElementById('fanerr').textContent = e.code === 'unavailable' ? 'No connection. Try again.' : 'This name was not accepted. Write your first and last name.'; }); }
+  setFan({ name, v: {} }); fanWants();
+}
+// After signing in: finish the vote or the favourite that asked for the account.
+function fanWants() {
+  sheet = null;
+  const w = wantVote; wantVote = null;
+  const x = wantFav; wantFav = null;
+  if (w) castVote(w.id, w.v); else if (x) { sheet = x.back || null; toggleFav(x.k, x.id); } else render();
+}
+const GOOGLE = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>';
+function sheetSignin(a) {
+  return `<div class="row"><h2 class="sp">${a ? 'Your name' : 'Sign in'}</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>` + (a
+    ? `<p class="mute">Write your real first and last name. The prize goes to this name.</p><label class="f" for="fanname">Full name<input id="fanname" maxlength="40" autocomplete="name"></label><p id="fanerr" class="bad" role="alert"></p><button class="btn y w" data-act="fanok">Continue</button>`
+    : `<p class="mute">Your favourites, your votes and your matches in one place. One account for each person.</p><button class="btn w goog" data-act="google">${GOOGLE}Continue with Google</button>${SB ? '' : '<p class="mute sm">Trial version: Google does not open yet, and your account stays on this phone.</p>'}`);
+}
+function fanTable() {
+  if (SB) return Cloud.fans.length || !fan() ? Cloud.fans : [{ n: fan().name, r: 0, k: 1, me: 1 }];
+  const done = T.matches.filter(m => voteResult(m) != null), f = fan(), right = pick => done.filter(m => pick(m) === voteResult(m)).length;
+  const rows = T.S.demo ? FANS.map(n => ({ n, r: right(m => demoPick(n, m)) })) : [];
+  if (f) rows.push({ n: f.name, r: right(m => f.v[m.id]), me: 1 });
+  rows.sort((a, b) => b.r - a.r || a.n.localeCompare(b.n));
+  rows.forEach((x, i) => { x.k = i && rows[i - 1].r === x.r ? rows[i - 1].k : i + 1; });
+  return rows;
+}
+function pFans() {
+  const f = fan(), rows = fanTable(), me = rows.find(x => x.me) || { r: 0 }, next = T.matches.filter(m => canVote(m)).sort(byOrder).slice(0, 4);
+  return backRow('Fan votes') + (f ? `<section class="boot"><div class="sp"><p style="font-weight:600">${me.r ? `Place ${me.k}` : 'Your account'}</p><h2>${esc(f.name)}</h2><p class="mute">Votes sent: ${Object.keys(f.v).length}</p></div><span class="g">${me.r}</span></section>` : `<section class="panel"><h2>Vote and win</h2><p class="mute">Choose the winner before each match. The fan with the most correct votes wins.</p><button class="btn y w" data-act="signin">Sign in</button></section>`)
+    + (next.length ? heads('Open for voting') + `<div class="grid">${next.map(withVote).join('')}</div>` : '')
+    + heads('Most correct votes') + `<div class="rank">${rows.map(x => `<div class="row ${x.me ? 'mine' : ''}"><span class="pos ${x.k === 1 ? 'q' : ''}">${x.k}</span><b class="sp">${esc(x.n)}${x.me ? ' <span class="mute">You</span>' : ''}</b><span class="g">${x.r}</span></div>`).join('') || '<div class="empty">The list starts with the first votes.</div>'}</div>`
+    ;
+}
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hex = (c, d) => /^#[0-9a-f]{6}$/i.test(c || '') ? c : d;
+// Shirt colours of the tournament: shirt, print, name.
+const KITS = { red: ['#d2232a', '#ffffff', 'Red'], white: ['#ffffff', '#000000', 'White'], blue: ['#1d57d0', '#ffffff', 'Blue'], black: ['#111111', '#ffffff', 'Black'] };
+let kits = [];
+const clone = o => JSON.parse(JSON.stringify(o));
+const copy = path => clone(Store.get(path) || {});
+
+const HOME = IS_REF ? 'referee' : 'live';
+let T, route = HOME, param = '', trail = [], sheet = null, night = null, lastScores = null, armed = null, refId = null, editId = null;
+const STAGES = [['groups', 'Groups'], ['r16', 'Round of 16'], ['r8', 'Quarter-finals'], ['semis', 'Semi-finals'], ['final', 'Final']];
+const STNAME = Object.fromEntries(STAGES);
+const NIGHTS = ['Friday 1', 'Friday 2', 'Friday 3', 'Friday 4'];
+
+/* ---------- small pieces ---------- */
+const teamAt = slot => { const id = slot && T.S.slots[slot], t = id && Store.data.teams[id]; return t ? { id, ...t } : null; };
+const teams = () => Object.entries(Store.data.teams).map(([id, t]) => ({ id, ...t })).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+const slotOfTeam = id => Object.keys(T.S.slots).find(s => T.S.slots[s] === id);
+const player = pid => {
+  const id = String(pid ?? '').split('-')[0], t = Store.data.teams[id], p = t && (t.players || []).find(p => p.id === pid);
+  return p ? { ...p, team: { id, ...t } } : null;
+};
+const byOrder = (a, b) => a.night - b.night || a.slot - b.slot || a.court - b.court;
+
+// The FootFit match shirt, drawn after the real one, in one of the four colours. A player's number goes under the wordmark.
+function shirt(n, kit, s) {
+  const [c, k] = KITS[kit] || KITS.black, w = kit === 'white', dark = !KITS[kit] || kit === 'black', big = s >= 44, num = n !== '' && n != null;
+  const body = 'M37 7C41 17 59 17 63 7L79 12C86 14 89 18 91 24L98 43C94 47 89 49 84 50L78 38C77 55 78 75 79 93C60 97 40 97 21 93C22 75 23 55 22 38L16 50C11 49 6 47 2 43L9 24C11 18 14 14 21 12Z';
+  const half = 'M35.500 9.300L19.500 14.300M36 12.600L18.300 18.200M37.200 15.700L17.600 22';
+  return `<svg class="shirt" width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><path d="${body}" fill="${c}" stroke="${dark ? '#777' : w ? '#bbb' : c}" stroke-width="1" stroke-linejoin="round"/>`
+    + (big ? `<path d="M56 48V94M60 46V94M64 44V94M68 42V93M72 42V93M52 52V95" stroke="${w ? '#000' : '#fff'}" stroke-opacity=".07" stroke-width="1.200"/><path d="M22 38C21.500 30 20 22 18 14L9 24 2 43C6 47 11 49 16 50ZM78 38C78.500 30 80 22 82 14L91 24 98 43C94 47 89 49 84 50Z" fill="#000" fill-opacity="${w ? .07 : .16}"/><path d="M4 39.500C8 43 13 45 17.500 46M96 39.500C92 43 87 45 82.500 46" fill="none" stroke="${w ? '#000' : '#fff'}" stroke-opacity=".22" stroke-width=".8"/>` : '')
+    + (big ? `<defs><linearGradient id="shx"><stop offset="0" stop-color="#000" stop-opacity=".34"/><stop offset=".3" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient><linearGradient id="shy" x2="0" y2="1"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs><path d="${body}" fill="url(#shx)" fill-opacity="${w ? .55 : 1}"/><path d="${body}" fill="url(#shy)" fill-opacity="${w ? .55 : 1}"/><path d="M23 52C30 57 34 64 36 74 31 66 27 62 22.500 60ZM77 50C70 56 67 64 66 76 70 67 73 62 77.500 59ZM40 93C42 84 47 80 54 78 49 82 46 87 46 94Z" fill="#000" fill-opacity=".13"/>` : '')
+    + `<g stroke="${k}" stroke-width="1.900"><path d="${half}"/><path transform="matrix(-1 0 0 1 100 0)" d="${half}"/></g><path d="M37 7C45 10 55 10 63 7C59 17 41 17 37 7Z" fill="#000" fill-opacity="${w ? .22 : .5}"/><path d="M36.500 7C40.500 18.500 59.500 18.500 63.500 7" fill="none" stroke="${dark ? '#2b2b2b' : w ? '#dcdcdc' : c}" stroke-width="3"/>`
+    + (big ? `<path transform="translate(${num ? 29 : 28} ${num ? 24 : 27}) scale(${num ? .75 : .95})" d="M7 1.500L9.600 0 14.500 8.500H11ZM3.400 4L6 2.500 9.500 8.500H6ZM0 6.800L2.400 5.400 4.200 8.500H1Z" fill="${k}"/><image href="${w ? WORDK : WORD}" x="${num ? 32 : 28}" y="${num ? 34 : 42}" width="${num ? 36 : 44}" height="${num ? 11 : 13}"/>` : '')
+    + (num ? `<text class="no" x="50" y="${big ? 79 : 70}" font-size="${big ? 34 : 42}" text-anchor="middle" fill="${k}">${esc(n)}</text>` : '') + '</svg>';
+}
+function face(p, t, s = 64, kit = 'black') {
+  return p && p.photo ? `<img class="face" style="width:${s}px;height:${s}px" src="${esc(Store.img(p.photo))}" alt="">` : shirt(p ? p.n : '', kit, s);
+}
+// What a side wears in a match, chosen by the match observer before kick-off.
+const kitOf = (m, i) => m && m.d && m.d.kit ? m.d.kit[i] : m && m.id === refId ? kits[i] : undefined;
+// A side in a match: its shirt once the colour is chosen, its letters before that.
+const sideArt = (m, i, s) => kitOf(m, i) ? shirt('', kitOf(m, i), s) : crest(sideTeam(m, i), s);
+const kitRows = m => [0, 1].map(i => `<div class="kr"><b>${esc(sideName(m, i))}</b><div>${Object.keys(KITS).map(k => `<button class="${kitOf(m, i) === k ? 'on' : ''}" data-act="kit" data-s="${i}" data-k="${k}" aria-pressed="${kitOf(m, i) === k}">${shirt('', k, 58)}<span>${KITS[k][2]}</span></button>`).join('')}</div></div>`).join('')
+  + (kitOf(m, 0) && kitOf(m, 0) === kitOf(m, 1) ? `<p class="same">Both teams are in ${esc(KITS[kitOf(m, 0)][2].toLowerCase())}. Ask one team to change.</p>` : '');
+const clockText = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+const time12 = min => { const m = min % 1440, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+const dateText = d => /^\d{4}-\d\d-\d\d$/.test(d) ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
+function refName(ref, m) {
+  if (/^[A-F][1-4]$/.test(ref)) return `Spot ${ref} open`;
+  if (ref === '3') return `Best 3rd (${m.from.split('').join('/')})`;
+  if (/^[12]/.test(ref)) return `${ref[0] === '1' ? 'Winner' : 'Runner-up'} Group ${ref[1]}`;
+  const f = T.byId[ref.slice(2)];
+  return `Winner of ${{ r16: 'R16', r8: 'QF', semis: 'SF' }[f.st]} ${f.id.slice(1)}`;
+}
+const slotAt = (m, i) => i ? m.as : m.hs;
+const sideTeam = (m, i) => teamAt(slotAt(m, i));
+const sideName = (m, i) => { const t = sideTeam(m, i); return t ? t.name : refName(i ? m.a : m.h, m); };
+const matchName = m => m.st === 'groups' ? `Group ${m.group}` : m.id === 'FIN' ? 'Final' : `${STNAME[m.st]} · Match ${m.id.slice(1)}`;
+const evName = e => { const p = e && player(e.p); return p ? p.name : 'Unknown player'; };
+const minute = t => `${Math.floor(t / 60) + 1}'`;
+const penText = m => m.d && m.d.pen ? [m.d.pen.h, m.d.pen.a].map(x => (x || []).filter(Boolean).length) : null;
+const activeSus = d => { const e = FF.elapsed(d, Date.now()); return (d.ev || []).filter(x => x.k === 's' && x.t + 120 > e); };
+const heads = (t, x = '') => `<div class="row"><h2>${t}</h2><span class="sp"></span>${x}</div>`;
+const bigScore = m => `<div class="big">${m.d ? `<span>${m.score[0]}</span><i>:</i><span>${m.score[1]}</span>` : '<i>v</i>'}</div>`;
+const versus = (m, size) => { const side = i => `<div class="side">${sideArt(m, i, size)}<span>${esc(sideName(m, i))}</span></div>`; return `<div class="vs">${side(0)}${bigScore(m)}${side(1)}</div>`; };
+
+function fixture(m, act = 'match', off = false) {
+  const pen = penText(m);
+  const line = i => {
+    const t = sideTeam(m, i), lost = m.win !== null && m.win !== i;
+    return `<span class="t ${lost ? 'lost' : ''}">${crest(t, 32)}<span class="nm ${t ? '' : 'tbd'}">${esc(sideName(m, i))}${t && isFav('t', t.id) ? ' ' + star(true, 14) : ''}</span>${m.state === 'next' ? '' : `<b>${m.score[i]}${pen ? ` <small class="sm">(${pen[i]})</small>` : ''}</b>`}</span>`;
+  };
+  const right = m.state === 'live' ? `<span class="chip">Live <span class="num" data-clock="${m.id}"></span></span>`
+    : m.state === 'done' ? (m.d.wo != null ? 'Walkover' : pen ? 'Full time, penalties' : 'Full time') : esc(time12(m.min));
+  return `<button class="fix ${m.state === 'live' ? 'on' : ''}" data-act="${act}" data-id="${m.id}" ${off ? 'disabled' : ''}><span class="meta"><span>${esc(matchName(m))} · Court ${m.court}${tvTag(m)}</span><span>${right}</span></span>${line(0)}${line(1)}</button>`;
+}
+
+/* ---------- public tabs ---------- */
+function scorersOf(m, i) {
+  const by = {};
+  (m.d.ev || []).forEach(e => {
+    if (!(e.k === 'g' && e.s === i) && !(e.k === 'og' && e.s !== i)) return;
+    const n = evName(e) + (e.k === 'og' ? ' (OG)' : penMark(e));
+    (by[n] = by[n] || []).push(minute(e.t));
+  });
+  return Object.entries(by).map(([n, t]) => `<div>${ic('g', 14)} ${esc(n)} <span class="num">${t.join(' ')}</span></div>`).join('');
+}
+// The match card of the Live page: yellow while it is being played, dark for the one coming next.
+function liveCard(m) {
+  const on = m.state === 'live', sus = on ? activeSus(m.d) : [], pen = penText(m), g = on ? [scorersOf(m, 0), scorersOf(m, 1)] : [];
+  const side = i => `<div class="side">${sideArt(m, i, on ? 116 : 84)}<span>${esc(sideName(m, i))}</span></div>`;
+  const under = !on ? '' : pen ? `(${pen[0]} : ${pen[1]} pens)` : m.d.clk && !m.d.clk.run ? 'Clock stopped' : '';
+  return `<article class="live ${on ? '' : 'soon'}" data-act="match" data-id="${m.id}"><div class="meta"><h3>${esc(matchName(m))} ${tvTag(m)}</h3>${on ? `<span class="pill">Live <span class="num" data-clock="${m.id}"></span></span>` : `<span class="pill">Up next</span>`}</div>
+    <div class="vs">${side(0)}<div class="ctr"><span>Court ${m.court}</span>${on ? bigScore(m) : `<b class="ko">${esc(time12(m.min))}</b>`}<span>${under}</span></div>${side(1)}</div>
+    ${g.join('') ? `<div class="goals"><div>${g[0]}</div><div>${g[1]}</div></div>` : ''}
+    ${sus.length ? `<div class="offs">${sus.map(e => `<span>${ic('s', 14)}${esc(evName(e))} <span class="num" data-sus="${m.id}|${e.t}"></span></span>`).join('')}</div>` : ''}
+    ${tvBtn(m)}${voteBox(m)}${on ? `<div class="more"><button data-act="match" data-id="${m.id}">Match details</button></div>` : ''}</article>`;
+}
+function pLive() {
+  const live = T.matches.filter(m => m.state === 'live').sort((a, b) => isTv(b) - isTv(a)), next = T.matches.filter(m => m.state === 'next').sort(byOrder);
+  const done = T.matches.filter(m => m.state === 'done').sort((a, b) => (b.d.end || 0) - (a.d.end || 0));
+  const n = next[0], up = n ? next.filter(m => m.night === n.night).slice(live.length ? 1 : 0, live.length ? 5 : 4) : [];
+  const lg = [...new Set(live.filter(m => m.group).map(m => m.group))];
+  return `${presented()}${myStrip()}${live.length ? `<section class="lives">${live.map(liveCard).join('')}${n ? liveCard(n) : ''}</section>` : `<div class="empty"><h3>No match is being played now</h3>${n ? `<p>Next match: ${esc(dateText(n.date))} at ${esc(time12(n.min))}</p>` : ''}</div>`}${strip()}
+    ${lg.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">${lg.map(g => groupTable(g)).join('')}${thirdTable()}</div>` : ''}
+    ${up.length ? heads(live.length ? 'Up next' : 'Next matches', `<span class="mute sm">${esc(dateText(n.date))}</span>`) + `<div class="grid">${up.map(withVote).join('')}</div>` : ''}
+    ${done.length ? heads('Latest results') + `<div class="grid">${done.slice(0, 4).map(m => fixture(m)).join('')}</div>` : ''}`;
+}
+const segs = () => `<div class="seg">${STAGES.map(([k, n]) => `<button class="${route === k ? 'on' : ''}" data-go="${k}" ${route === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</div>`;
+function tableRow(r, i, cls, tag = '') {
+  const t = teamAt(r.slot);
+  return `<tr class="${r.live ? 'lv' : ''}"><td><span class="pos ${cls}">${i + 1}</span></td><td class="n"><button ${t ? `data-act="team" data-id="${t.id}"` : 'disabled'}>${crest(t, 28)}<span>${t ? esc(t.name) : `<span class="mute">${r.slot}</span>`}${tag ? ` <span class="mute sm">${tag}</span>` : ''}${move(r)}</span></button></td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td class="num">${r.GD > 0 ? '+' : ''}${r.GD}</td><td class="p">${r.pts}</td></tr>`;
+}
+const THEAD = '<thead><tr><th></th><th class="n">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead>';
+const mini = m => `<button class="mini" data-act="match" data-id="${m.id}"><span>${esc(sideName(m, 0))}</span><b class="${m.state === 'next' ? 'mute sm' : ''}">${m.state === 'next' ? esc(time12(m.min)) : m.score.join(' : ') + (penText(m) ? ` <small class="mute">(${penText(m).join(' : ')} pens)</small>` : '')}</b><span>${esc(sideName(m, 1))}</span></button>`;
+const tieNote = ties => ties.length ? `<p class="sm" style="color:var(--red);padding:8px 0">Dead level: ${ties.map(p => p.map(s => esc(teamAt(s)?.name || s)).join(' and ')).join(', ')}. The organisers will draw lots.</p>` : '';
+function pGroups() {
+  return `${segs()}<div class="key"><span><b class="pos q">1</b>Qualifying places</span><span><b class="pos m">3</b>Best 4 third places qualify</span></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))">${FF.GROUPS.map(g => groupTable(g, `<details data-k="${g}"><summary>Group matches</summary>${T.matches.filter(m => m.group === g).map(mini).join('')}</details>`)).join('')}</div>${thirdTable()}`;
+}
+function pStage() {
+  const ms = T.matches.filter(m => m.st === route), f = T.byId.FIN;
+  const champ = route === 'final' && f.win !== null ? sideTeam(f, f.win) : null;
+  return `${segs()}${champ ? `<section class="cup">${crest(champ, 120)}<p style="font-weight:700">${esc(T.S.name)} champions</p><h2>${esc(champ.name)}</h2></section>` : ''}
+  ${heads(STNAME[route], `<span class="mute sm">${esc(dateText(ms[0].date))}</span>`)}${route === 'r16' && !ms.some(m => m.hs) ? '<p class="mute">Teams appear here as soon as the group matches finish.</p>' : ''}<div class="grid">${ms.map(withVote).join('')}</div>`;
+}
+const curNight = () => { const m = T.matches.find(m => m.state === 'live') || [...T.matches].sort(byOrder).find(m => m.state === 'next'); return m ? m.night : 3; };
+const nightTabs = n => `<div class="seg">${NIGHTS.map((x, i) => `<button class="${i === n ? 'on' : ''}" data-act="night" data-id="${i}" aria-pressed="${i === n}">${x}</button>`).join('')}</div>`;
+function pSchedule() {
+  const n = night ?? curNight(), ms = T.matches.filter(m => m.night === n), slots = [...new Set(ms.map(m => m.slot))].sort((a, b) => a - b);
+  return `${nightTabs(n)}${heads(esc(dateText(T.S.dates[n])), `<span class="mute sm">${ms.length} matches</span>`)}${slots.map(s => { const x = ms.filter(m => m.slot === s); return `<div class="slot"><time>${esc(time12(x[0].min))}</time><div class="two">${x.map(withVote).join('')}</div></div>`; }).join('')}`;
+}
+const teamCard = t => `<button class="team" data-act="team" data-id="${t.id}">${crest(t, 72)}<span>${esc(t.name)}${isFav('t', t.id) ? ' ' + star(true, 16) : ''}</span></button>`;
+function pTeams() {
+  const all = teams(), un = all.filter(t => !slotOfTeam(t.id));
+  return (all.length ? '' : '<div class="empty">No teams registered yet.</div>')
+    + FF.GROUPS.map(g => { const ts = [1, 2, 3, 4].map(i => teamAt(g + i)).filter(Boolean); return ts.length ? `<h2 class="gname">Group<b>${g}</b></h2><div class="teams">${ts.map(teamCard).join('')}</div>` : ''; }).join('')
+    + (un.length ? `<h2>Waiting for the draw</h2><div class="teams">${un.map(teamCard).join('')}</div>` : '');
+}
+/* ---------- sheets ---------- */
+const sheetTop = (t, x = '') => `<div class="row">${x}<h2 class="sp">${t}</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>`;
+const SHEETS = {
+  signin: a => sheetSignin(a), settings: () => sheetSettings(), closed: () => sheetTop('Voting is closed') + '<p>This match has kicked off. Your vote was not sent.</p>',
+  team(id) {
+    const t = Store.data.teams[id];
+    if (!t) return sheetTop('Team not found');
+    const s = slotOfTeam(id), ms = T.matches.filter(m => s && (m.hs === s || m.as === s)), tt = { id, ...t }, g = Object.fromEntries(tally().g);
+    const squad = (t.players || []).filter(p => p.name).map(p => `<button class="pl" data-act="fav" data-k="p" data-id="${p.id}" aria-pressed="${isFav('p', p.id)}">${face(p, tt, 84)}<i>${star(isFav('p', p.id), 22)}</i><span>${esc(p.name)}${p.cap ? ' (C)' : ''}</span><span class="mute sm">No. ${esc(p.n)}${p.gk ? ' · GK' : ''}${g[p.id] ? ` · ${ic('g', 12)} ${g[p.id]}` : ''}</span></button>`).join('');
+    return sheetTop(esc(t.name), crest(tt, 64)) + `<button class="btn w star ${isFav('t', id) ? '' : 'y'}" data-act="fav" data-k="t" data-id="${id}" aria-pressed="${isFav('t', id)}">${star(isFav('t', id), 20)}${isFav('t', id) ? 'Favourite team' : 'Add to favourites'}</button>` + (s ? `<p class="mute">Group ${s[0]}</p>` : '') + (squad ? '<p class="mute sm">Press a player to add them to your favourites.</p>' : '') + `<div class="squad">${squad || '<p class="mute">Players are not registered yet.</p>'}</div>`
+      + (ms.length ? `<h3>Team matches</h3><div class="grid">${ms.map(m => fixture(m)).join('')}</div>` : '');
+  },
+  rules() {
+    const R = [
+      ['Format', ['24 teams in 6 groups of 4. Every team plays 3 group matches.', 'The top two of each group qualify, with the best four third-placed teams.', `A match is one half of ${T.S.matchMin} minutes.`, 'Two teams level on points: head-to-head result, then goal difference.', 'More than two teams level: goal difference, then goals scored.', `All matches are played at ${T.S.venue}.`]],
+      ['Teams', [`A squad has up to ${T.S.maxPlayers} players. A player can be replaced only for injury, with the organisers’ approval.`, 'Every player must be a FootFit academy member with a valid subscription throughout the tournament, and must not have joined earlier tournaments from outside FootFit.', 'No one plays without the official team kit.', 'If both teams wear the same colour, the referee tosses a coin and the losing side wears bibs.']],
+      ['On the pitch', ['Sliding is not allowed. It is punished with an indirect free kick.', 'Substitutions only when the ball is out of play, and with the referee’s permission.', 'Set pieces: the wall stands 3 steps away and the kick is taken within 6 seconds.', 'Red card, for rough play or a match incident: 2 minutes off, then the player may return.', 'Expelled (red X), for misconduct: out for the rest of the match, but free to play the next ones.']],
+      ['Lateness and conduct', ['A team 10 minutes late has withdrawn and loses 3 : 0.', 'After those 10 minutes a team can play with 4 players. With fewer than 4, a friendly is played and does not count.', 'Fighting: both teams are expelled and banned from FootFit training and tournaments for at least a year.', 'The organisers may expel any player or team for misconduct or for not meeting the conditions.']],
+    ];
+    return sheetTop('Tournament rules') + (Store.canEdit !== false ? '<button class="btn y w" data-go="admin">Manage tournament</button>' : '') + R.map(([h, l]) => `<h3>${h}</h3><ul class="rules">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('');
+  },
+  pick({ k, s }) {
+    const m = T.byId[refId], t = sideTeam(m, s);
+    const out = new Set((m.d.ev || []).filter(e => e.k === 'r').map(e => e.p));
+    const ps = (t && t.players || []).filter(p => p.name && !out.has(p.id));
+    return sheetTop(`${EV[k]}: who?`, ic(k, 30)) + `<div class="pick">${ps.map(p => `<button data-act="ev" data-k="${k}" data-s="${s}" data-p="${p.id}">${face(p, t, 62, kitOf(m, s))}<span>${esc(p.name)}</span></button>`).join('')}</div>`
+      + (k === 'g' ? `<button class="btn w" data-act="ev" data-k="g" data-s="${s}" data-p="">Not sure who, count the goal</button><button class="btn o w" data-act="sheet" data-k="og" data-s="${1 - s}">Own goal by ${esc(sideName(m, 1 - s))}</button>`
+        : `<button class="btn w" data-act="ev" data-k="${k}" data-s="${s}" data-p="">Player not on the list</button>`);
+  },
+  // One sheet for penalties in the match and in the shoot-out: first who takes it, then what happened.
+  pen({ s, so, p }) {
+    const m = T.byId[refId], t = sideTeam(m, s), k = s ? 'a' : 'h', out = new Set((m.d.ev || []).filter(e => e.k === 'r').map(e => e.p));
+    const x = `data-s="${s}" data-so="${so ? 1 : ''}"`;
+    if (p !== undefined) {
+      const w = player(p);
+      return sheetTop('Penalty', ic('pn', 30)) + `<div class="fact">${w ? face(w, t, 64, kitOf(m, s)) : crest(t, 56, kitOf(m, s))}<div><h3>${esc(w ? w.name : 'Unknown player')}</h3><span class="mute sm">${esc(sideName(m, s))}</span></div></div><div class="pads"><button class="btn v tall" data-act="kicked" ${x} data-p="${p}" data-r="1">Scored</button><button class="btn r tall" data-act="kicked" ${x} data-p="${p}" data-r="0">Missed</button></div><button class="btn o w" data-act="pensheet" ${x}>Choose another player</button>`;
+    }
+    const took = so && m.d.pen[k + 'p'] || [], n = id => took.filter(y => y === id).length;
+    const ps = (t && t.players || []).filter(q => q.name && !out.has(q.id)).sort((a, b) => n(a.id) - n(b.id));
+    return sheetTop('Who takes the penalty?', ic('pn', 30)) + `<div class="pick">${ps.map(q => `<button data-act="taker" ${x} data-p="${q.id}" ${n(q.id) ? 'style="opacity:.55"' : ''}>${face(q, t, 62, kitOf(m, s))}<span>${esc(q.name)}${n(q.id) ? '<br><span class="mute sm">Has taken one</span>' : ''}</span></button>`).join('')}</div><button class="btn w" data-act="taker" ${x} data-p="">Player not on the list</button>`;
+  },
+  kit: () => sheetTop('Shirt colours') + kitRows(T.byId[refId]) + '<button class="btn y w" data-act="close">Done</button>',
+  assist(id) {
+    const m = T.byId[refId], e = (m.d.ev || []).find(e => e.id === id), t = e && sideTeam(m, e.s);
+    if (!e) return sheetTop('Assist');
+    const out = new Set(m.d.ev.filter(x => x.k === 'r').map(x => x.p));
+    return sheetTop('Who gave the assist?', ic('a', 30)) + `<p class="mute">Goal by ${esc(evName(e))} is already counted.</p><button class="btn y w" data-act="close">No assist</button><div class="pick">${(t && t.players || []).filter(p => p.name && p.id !== e.p && !out.has(p.id)).map(p => `<button data-act="assist" data-id="${id}" data-p="${p.id}">${face(p, t, 62, kitOf(m, e.s))}<span>${esc(p.name)}</span></button>`).join('')}</div>`;
+  },
+  photo(i) {
+    const a = albums().find(a => a.id === param), n = a ? a.photos.length : 0;
+    return n ? sheetTop(`Photo ${i + 1} of ${n}`) + `<img class="shot" src="${esc(pic(a.photos[i]))}" alt=""><div class="pads"><button class="btn" data-act="photo" data-id="${(i + n - 1) % n}">Previous</button><button class="btn" data-act="photo" data-id="${(i + 1) % n}">Next</button></div>` : sheetTop('Photo');
+  },
+  end() {
+    const m = T.byId[refId];
+    if (m.ko && m.score[0] === m.score[1] && FF.penWinner(m.d.pen, T.S.pens) === null)
+      return sheetTop('The match is level') + `<p>One team must go through. ${T.S.pens} penalties each, then sudden death.</p><button class="btn y w" data-act="pens">Start penalties</button>`;
+    const ps = [0, 1].flatMap(i => { const t = sideTeam(m, i); return (t && t.players || []).filter(p => p.name).map(p => [p, t]); });
+    return sheetTop('Confirm the result') + versus(m, 56) + `<label class="f" for="motm">Man of the match<select id="motm"><option value="">No choice</option>${ps.map(([p, t]) => `<option value="${p.id}">${esc(p.name)} - ${esc(t.name)}</option>`).join('')}</select></label><button class="btn y w" data-act="finish">Confirm and end match</button>`;
+  },
+  wo() {
+    const m = T.byId[refId];
+    return sheetTop('Walkover') + `<p>For a team 10 minutes late, or with fewer than 4 players. The other team wins 3 : 0.</p><h3>Who withdrew?</h3>${[0, 1].map(i => `<button class="btn w" data-act="walk" data-s="${i}">${crest(sideTeam(m, i), 32)}${esc(sideName(m, i))}</button>`).join('')}`;
+  },
+};
+
+/* ---------- referee app ---------- */
+const refDoc = () => clone(Store.data.matches[refId] || { st: 'live', clk: { run: false, at: 0, acc: 0 }, ev: [] });
+const saveRef = d => { d.dev = Store.DEV; d.ref = refUser; Store.save('matches/' + refId, d); };
+const stopClock = d => { if (d.clk.run) d.clk = { run: false, at: 0, acc: d.clk.acc + Date.now() - d.clk.at }; };
+const saveNote = () => Object.keys(Store.pending).length ? '<span class="chip red">Saving…</span>' : '<span class="mute sm">Saved ✓</span>';
+let refUser = (() => { try { return sessionStorage.ffRef || ''; } catch { return ''; } })();
+const setRef = u => { refUser = u; refId = null; try { sessionStorage.ffRef = u; } catch {} };
+/* Trial sign-in only: it opens the screens but protects nothing, because the check runs on the phone.
+   The real version must check the username and password on the server, which must also refuse scores without a valid session. */
+const signIn = async (u, p) => SB ? Cloud.staffIn(u, p) : TRIAL_USERS[u.toLowerCase()] === p;
+function pLogin() {
+  return `<div class="ref"><div class="login"><img src="${MARK}" alt=""><img class="word" src="${WORD}" alt="FootFit"><h1>${IS_REF ? 'Referee app' : 'Organisers'}</h1>
+    <label class="f" for="lu">Username<input id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="f" for="lp">Password<input id="lp" type="password" autocomplete="current-password" required></label>
+    <p class="bad" id="lbad" role="alert"></p><button class="btn y w" data-act="login">Sign in</button></div></div>`;
+}
+async function login() {
+  const u = $('#lu').value.trim(), btn = $('[data-act=login]');
+  let ok = false, bad = 'Wrong username or password.';
+  btn.disabled = true;
+  try { ok = await signIn(u, $('#lp').value); } catch (e) { if (e.code === 'unavailable') bad = 'No connection. Try again.'; }
+  btn.disabled = false;
+  if (ok) { document.activeElement?.blur(); if (SB) { Store.role(); Store.retry(); } if (IS_REF) setRef(SB && Cloud.staffName || u.toLowerCase()); render(); scrollTo(0, 0); }
+  else { $('#lbad').textContent = bad; $('#lp').value = ''; $('#lp').focus(); }
+}
+addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest?.('.login') && e.target.matches('input')) login(); });
+function pReferee() {
+  if (!refId) {
+    const n = night ?? curNight(), ms = T.matches.filter(m => m.night === n).sort(byOrder);
+    const part = (h, st) => { const l = ms.filter(m => st === 'next' ? !['live', 'done'].includes(m.state) : m.state === st); return l.length ? `<h2>${h}</h2>${l.map(m => fixture(m, 'refopen', !sideTeam(m, 0) || !sideTeam(m, 1))).join('')}` : ''; };
+    return `<div class="ref"><div class="row"><img src="${MARK}" alt="FootFit" style="height:44px"><div class="sp"><h2>Choose your match</h2><span class="mute sm">Signed in as ${esc(refUser)}</span></div><button class="btn o" data-act="logout">Sign out</button></div>${nightTabs(n)}${part('Playing now', 'live')}${part('To play', 'next')}${part('Finished', 'done')}</div>`;
+  }
+  const m = T.byId[refId], d = m.d;
+  const head = `<div class="row"><button class="btn o" data-act="refback">Matches</button><span class="sp mute sm">${esc(matchName(m))} · Court ${m.court}</span>${d ? saveNote() : ''}</div>`;
+  const score = versus(m, 48);
+  if (!d) return `<div class="ref">${head}<div class="board">${score}</div><h2>What are they wearing?</h2>${kitRows(m)}<button class="gbtn y" data-act="kick" ${kits[0] && kits[1] ? '' : 'disabled'}>Kick off<small>${kits[0] && kits[1] ? `${T.S.matchMin} minutes, one half` : 'Choose both shirt colours first'}</small></button><button class="btn o w" data-act="sheet" data-k="wo">A team did not show up (walkover)</button></div>`;
+  if (m.state === 'done') return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>Result saved</h3><p>If something is wrong, reopen the match and fix it.</p></div>${shootout(m)}${motmText(m)}${cleanText(m)}<button class="btn y w" data-act="refback">Next match</button><button class="btn o w" data-act="reopen">${armed === 'reopen' ? 'Press again to confirm' : 'Reopen match'}</button></div>`;
+  if (d.dev !== Store.DEV) return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>This match is open on another phone</h3><p>If you are taking over as referee, continue here. The other phone will stop.</p></div><button class="btn y w" data-act="take">Continue on this phone</button></div>`;
+  if (d.pen) {
+    const w = FF.penWinner(d.pen, T.S.pens);
+    const row = (i, k) => {
+      const x = d.pen[k] || [], o = d.pen[k === 'h' ? 'a' : 'h'] || [], n = Math.max(T.S.pens, x.length, o.length);
+      const turn = w === null && x.length <= o.length;
+      return `<div class="panel"><div class="row">${crest(sideTeam(m, i), 36)}<b class="sp">${esc(sideName(m, i))}</b><div class="pens">${Array.from({ length: n }, (_, j) => `<i class="${j < x.length ? (x[j] ? 'in' : 'out') : ''}"></i>`).join('')}</div></div>${w === null ? `<button class="btn y w" data-act="pensheet" data-s="${i}" data-so="1" ${turn ? '' : 'disabled'}>Next penalty</button>` : ''}</div>`;
+    };
+    return `<div class="ref">${head}<div class="board">${score}</div><h2>Penalties</h2>${row(0, 'h')}${row(1, 'a')}${w !== null ? `<h2 style="text-align:center;color:var(--sun)">${esc(sideName(m, w))} win</h2><button class="btn y w" data-act="sheet" data-k="end">End match</button>` : ''}<button class="btn o w" data-act="undopen">${(d.pen.o || []).length ? 'Undo last penalty' : 'Back to match'}</button></div>`;
+  }
+  const pad = i => {
+    const [c, ink] = KITS[kitOf(m, i)] || KITS.black;
+    return `<div class="pad"><button class="gbtn" style="background:${c};color:${ink}" data-act="sheet" data-k="g" data-s="${i}">GOAL<small>${esc(sideName(m, i))}</small></button><button class="btn" data-act="pensheet" data-s="${i}" data-so="">${ic('pn', 20)}Penalty</button>${['y', 's', 'r'].map(k => `<button class="btn" data-act="sheet" data-k="${k}" data-s="${i}">${ic(k, 20)}${EV[k]}</button>`).join('')}</div>`;
+  };
+  return `<div class="ref">${head}<div class="board"><div class="time"><span class="c num" data-clock="${m.id}"></span><button class="btn ${d.clk.run ? '' : 'y'}" data-act="clock">${d.clk.run ? 'Stop clock' : FF.elapsed(d, Date.now()) ? 'Resume' : 'Start clock'}</button></div><div class="bar"><i data-bar="${m.id}"></i></div>${score}</div>
+    ${activeSus(d).map(e => `<div class="sus"><span>${esc(evName(e))} is off</span><span class="num" data-sus="${m.id}|${e.t}"></span></div>`).join('')}
+    <div class="pads">${pad(0)}${pad(1)}</div>
+    <div class="pads"><button class="btn o" data-act="undo" ${d.ev.length ? '' : 'disabled'}>Undo last</button><button class="btn y" data-act="sheet" data-k="end">End match</button></div>
+    ${d.ev.length ? `<div>${evList(m, true)}</div>` : '<button class="btn o w" data-act="sheet" data-k="wo">Walkover</button>'}<button class="btn o w" data-act="kitsheet">Change shirt colours</button></div>`;
+}
+
+/* ---------- organiser page ---------- */
+const started = () => Object.keys(Store.data.matches).length > 0;
+const saveSet = f => { const s = copy('settings/main'); f(s); Store.save('settings/main', s); };
+function pTeamEdit() {
+  const t = { id: editId, ...Store.data.teams[editId] }, ps = t.players || [];
+  const line = (_, i) => {
+    const id = `${editId}-${i + 1}`, p = ps.find(p => p.id === id) || { id, n: i + 1, name: '' };
+    return `<div class="pe"><label class="up">${face(p, t, 52)}<input type="file" id="ph${i}" accept="image/*" data-up="${id}" aria-label="Photo of player ${i + 1}"></label><input id="n${i}" aria-label="Shirt number" inputmode="numeric" maxlength="2" data-p="${id}" data-f="n" value="${esc(p.n)}"><input id="p${i}" aria-label="Player ${i + 1}" maxlength="30" placeholder="Player ${i + 1}" data-p="${id}" data-f="name" value="${esc(p.name)}"><button class="cap ${p.cap ? 'on' : ''}" data-act="cap" data-id="${id}" aria-label="Captain" aria-pressed="${!!p.cap}">C</button><button class="cap ${p.gk ? 'on' : ''}" data-act="gk" data-id="${id}" aria-label="Goalkeeper" aria-pressed="${!!p.gk}">GK</button></div>`;
+  };
+  return `<div class="row"><button class="btn o" data-act="edit" data-id="">All teams</button><span class="sp"></span>${saveNote()}</div>
+  <section class="panel"><div class="row"><label class="up">${crest(t, 88)}<input type="file" id="logo" accept="image/*" data-up="logo" aria-label="Team logo"></label><div class="sp"><h2>${esc(t.name)}</h2><p class="mute sm">Press the badge to upload the team logo.</p></div></div>
+  <div class="form"><label class="f" for="tn">Team name<input id="tn" data-t="name" maxlength="28" value="${esc(t.name)}"></label><label class="f" for="ts">Badge letters (2)<input id="ts" data-t="short" maxlength="2" value="${esc(letters(t))}"></label></div>
+  <div class="row">${t.logo ? '<button class="btn o" data-act="nologo">Remove logo</button>' : ''}</div></section>
+  <section class="panel"><h3>Players (${ps.filter(p => p.name).length} of ${T.S.maxPlayers})</h3><p class="mute sm">Press a shirt to upload the player’s photo. C marks the captain and GK the goalkeeper, who gets the clean sheets.</p>${Array.from({ length: T.S.maxPlayers }, line).join('')}</section>`;
+}
+function pAdmin() {
+  if (editId && Store.data.teams[editId]) return pTeamEdit();
+  const ts = teams(), ties = [...FF.GROUPS.flatMap(g => T.tables[g].ties), ...T.third.ties];
+  return `<div class="row"><h1 style="font-size:32px">Manage tournament</h1><span class="sp"></span>${saveNote()}</div>
+  <div class="row"><button class="btn" data-go="live">Fan page</button></div>
+  ${ties.map(p => `<section class="panel"><h3>Dead level: draw lots</h3><p>Press the team that won the draw.</p><div class="pads">${p.map(s => `<button class="btn" data-act="lot" data-id="${s}">${esc(teamAt(s)?.name || s)}</button>`).join('')}</div></section>`).join('')}
+  <section class="panel">${heads(`Teams (${ts.length} of 24)`)}<div class="teams">${ts.map(t => `<button class="team" data-act="edit" data-id="${t.id}">${crest(t, 60)}<span>${esc(t.name)}</span><span class="mute sm" style="font-family:var(--body);font-weight:400">${(t.players || []).filter(p => p.name).length} players</span></button>`).join('')}${ts.length < 24 ? '<button class="team add" data-act="addteam">+ New team</button>' : ''}</div></section>
+  <section class="panel">${heads('Draw')}${started() ? '<p class="mute">The draw is locked because matches have been played.</p>' : `<p class="mute">Place the teams yourself, or let the app make a random draw.</p><button class="btn y" data-act="draw" ${ts.length < 24 ? 'disabled' : ''}>${armed === 'draw' ? 'Press again: this replaces the current draw' : 'Random draw'}</button>`}<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))">${FF.GROUPS.map(g => `<div class="slots"><h3>Group ${g}</h3>${[1, 2, 3, 4].map(i => `<select id="sl${g}${i}" aria-label="Spot ${g}${i}" data-slot="${g}${i}" ${started() ? 'disabled' : ''}><option value="">Empty</option>${ts.map(t => `<option value="${t.id}" ${T.S.slots[g + i] === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`).join('')}</div>`).join('')}</div></section>
+  <section class="panel">${heads('Dates and times')}<div class="form">${NIGHTS.map((n, i) => `<label class="f" for="d${i}">${n}<input id="d${i}" type="date" data-date="${i}" value="${esc(T.S.dates[i])}"></label>`).join('')}<label class="f" for="first">First match<input id="first" type="time" data-set="first" value="${esc(T.S.first)}"></label><label class="f" for="slotMin">Minutes between matches<input id="slotMin" type="number" min="20" max="60" data-set="slotMin" value="${esc(T.S.slotMin)}"></label><label class="f" for="venue">Venue<input id="venue" data-set="venue" maxlength="60" value="${esc(T.S.venue)}"></label></div></section>
+  ${managePanels()}
+  <section class="panel">${heads('Clear results')}<p class="mute">Deletes every match result for good. Teams and players stay.</p><button class="btn r" data-act="wipe" ${started() ? '' : 'disabled'}>${armed === 'wipe' ? 'Press again: delete all results for good' : 'Delete all results'}</button></section>`;
+}
+
+/* ---------- frame ---------- */
+const I = {
+  live: '<circle cx="12" cy="12" r="3"/><path d="M5.600 18.400a9 9 0 0 1 0-12.800M18.400 5.600a9 9 0 0 1 0 12.800"/>',
+  groups: '<path d="M7 4h10v5a5 5 0 0 1-10 0ZM7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5M12 14v3M8 20h8"/>',
+  schedule: '<rect x="4" y="5" width="16" height="15" rx="4"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  teams: '<path d="M8 4c1 2 7 2 8 0l5 3-2 5-2-1v9H7v-9l-2 1-2-5Z"/>',
+  stats: '<path d="M5 20v-6M12 20V5M19 20v-9"/>',
+  more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+};
+const NAV = [['live', 'Live'], ['groups', 'Stages'], ['schedule', 'Schedule'], ['teams', 'Teams'], ['stats', 'Stats'], ['more', 'More']];
+// The build makes two separate apps from this file: the fan app and the referee app (IS_REF).
+const PAGES = IS_REF ? { referee: () => refUser && (!SB || Cloud.user) ? pReferee() : pLogin() } : { live: pLive, groups: pGroups, r16: pStage, r8: pStage, semis: pStage, final: pStage, schedule: pSchedule, teams: pTeams, stats: pStats, match: pMatch, more: pMore, fans: pFans, profile: pProfile, gallery: pGallery, album: pAlbum, sponsors: pSponsors, about: pAbout, admin: pAdmin };
+const WARN = {
+  none: 'The data is not available. Sign in and open the page again.', offline: 'Weak connection. Still trying; what you enter is kept on this phone.',
+  signedout: 'You are signed out. Sign in again; what you entered is kept on this phone and will be sent.',
+  slow: 'Weak connection. Still trying to load the tournament.', refused: 'Not saved. This account is not allowed to make changes.',
+};
+const typing = () => { const a = document.activeElement; return a && a.matches('input:not([type=file]),select,textarea') && (route === 'admin' || a.id === 'motm' || a.id === 'fanname' || a.closest('.login')); };
+
+function render() {
+  T = FF.build(Store.data.set, Store.data.matches);
+  if (typing()) return;   // never redraw under someone filling in a field
+  const focus = document.activeElement?.id, open = [...document.querySelectorAll('details[open]')].map(d => d.dataset.k), sc = $('.sheet')?.scrollTop;
+  const solo = route === 'referee' || route === 'admin', stage = STNAME[route] ? 'groups' : ['gallery', 'album', 'sponsors', 'about', 'fans', 'profile'].includes(route) ? 'more' : route === 'match' ? (T.byId[param]?.state === 'live' ? 'live' : 'schedule') : route;
+  const loading = ['loading', 'slow'].includes(Store.status) && !Object.keys(Store.data.teams).length;
+  const page = loading ? '<div class="empty">Loading the tournament…</div>' : route === 'admin' && SB && !Store.canEdit ? pLogin() : route === 'admin' && Store.canEdit === false ? '<div class="empty">This page is for the organisers only.</div>' : PAGES[route]();
+  const notes = (WARN[Store.status] ? `<div class="warn" role="status">${WARN[Store.status]}</div>` : '') + (T.S.demo ? `<div class="demo">${IS_REF && !SB ? 'Trial version: not connected to the Live page yet' : 'Trial version: teams, players and results are not real'}</div>` : '');
+  const bar = `<header class="top"><div class="wrap"><button class="brand" data-act="intro" aria-label="FootFit, play the opening"><img src="${MARK}" alt=""><img class="word" src="${WORD}" alt="FootFit"></button><span class="t sp">${esc(T.S.name)}</span><button class="info" data-go="profile" aria-label="${fan() ? 'My profile' : 'Sign in'}">${fan() ? esc(autoLetters(fan().name)) : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>'}</button></div></header>`;
+  const nav = `<nav class="nav"><div class="wrap">${NAV.map(([k, n]) => `<button class="${stage === k ? 'on' : ''}" data-go="${k}" ${stage === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${n}${k === 'live' && T.matches.some(m => m.state === 'live') ? '<i class="dot"></i>' : ''}</button>`).join('')}</div></nav>`;
+  $('#app').innerHTML = route === 'referee' ? notes + page : `${bar}${notes}<main class="wrap">${page}</main>${solo ? '' : nav}`;
+  open.forEach(k => { const d = document.querySelector(`details[data-k="${k}"]`); if (d) d.open = true; });
+  $('#over').innerHTML = sheet ? `<div class="veil" data-act="veil"><div class="sheet" role="dialog" aria-modal="true">${SHEETS[sheet.t](sheet.a)}</div></div>` : '';
+  if (sc && $('.sheet')) $('.sheet').scrollTop = sc;
+  if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
+  goalCheck();
+  tvSync();
+  tick();
+}
+let queued = false;
+const later = () => { if (!queued) { queued = true; setTimeout(() => { queued = false; render(); }, 30); } };
+
+// Full-screen goal moment on the live tab, only for goals that arrive while the page is open.
+function goalCheck() {
+  const now = Object.fromEntries(T.matches.filter(m => m.state === 'live').map(m => [m.id, m.score]));
+  if (lastScores && !document.querySelector('.tv') && ['live', 'match'].includes(route) && !sheet) for (const id in now) if (route === 'live' || id === param) [0, 1].forEach(i => {
+    if (!lastScores[id] || now[id][i] <= lastScores[id][i]) return;
+    const m = T.byId[id], e = [...m.d.ev].reverse().find(e => (e.k === 'g' && e.s === i) || (e.k === 'og' && e.s !== i)), g = document.createElement('div');
+    g.className = 'goal';
+    g.innerHTML = `<h1>GOAL!</h1>${sideArt(m, i, 180)}<h2>${esc(sideName(m, i))}</h2>${player(e.p) ? `<p style="font-weight:700">${esc(evName(e))}</p>` : ''}${sponsors().length ? `<p class="gby"><span>Goal presented by</span>${spLogo(spNow())}</p>` : ''}`;
+    document.querySelectorAll('.goal').forEach(x => x.remove());
+    document.body.append(g);
+    setTimeout(() => g.remove(), 3000);
+  });
+  lastScores = now;
+}
+const buzzed = {};
+function tick() {
+  if (!T) return;
+  const full = T.S.matchMin * 60, now = Date.now(), docs = Store.data.matches;
+  document.querySelectorAll('[data-clock]').forEach(el => { const s = FF.elapsed(docs[el.dataset.clock], now); el.textContent = clockText(s); el.classList.toggle('late', s >= full); });
+  document.querySelectorAll('[data-bar]').forEach(el => {
+    const id = el.dataset.bar, s = FF.elapsed(docs[id], now);
+    el.style.width = Math.min(100, s / full * 100) + '%';
+    if (s >= full && !buzzed[id]) { buzzed[id] = 1; try { navigator.vibrate && navigator.vibrate([400, 150, 400]); } catch {} }
+  });
+  document.querySelectorAll('[data-by]').forEach(el => { const s = spNow(), k = s ? s.id : ''; if (s && el.dataset.by !== k) { el.dataset.by = k; el.innerHTML = spLogo(s); } });
+  let gone = false;
+  document.querySelectorAll('[data-sus]').forEach(el => { const [id, t] = el.dataset.sus.split('|'), left = +t + 120 - FF.elapsed(docs[id], now); el.textContent = clockText(Math.max(0, left)); if (left <= 0) gone = true; });
+  if (gone) later();
+}
+setInterval(tick, 500);
+
+// Addresses look like #groups, #match-E1-E3 or #album-2026.
+const place = () => route + (param ? '-' + param : '');
+function go(r, back) {
+  const [, n, p] = /^([a-z0-9]+)(?:-(.+))?$/.exec(r) || [];
+  if (T && !back && r !== place()) trail.push(place());
+  route = PAGES[n] ? n : HOME; param = PAGES[n] && p || ''; sheet = null; armed = null;
+  document.activeElement?.blur();
+  document.querySelectorAll('.goal').forEach(x => x.remove());
+  if (location.hash.slice(1) !== place()) location.hash = place();
+  render(); scrollTo(0, 0);
+}
+addEventListener('hashchange', () => { const r = location.hash.slice(1); if (r !== place()) go(r || HOME); });
+
+// Actions that can't be undone need a second press within five seconds.
+const arm = k => { if (armed === k) { armed = null; return true; } armed = k; later(); setTimeout(() => { if (armed === k) { armed = null; later(); } }, 5000); return false; };
+const saveTeam = (f, id = editId) => { const t = copy('teams/' + id); t.players = t.players || []; f(t); Store.save('teams/' + id, t); };
+const setPlayer = (t, id, f) => {
+  let p = t.players.find(p => p.id === id);
+  if (!p) { p = { id, n: id.split('-')[1], name: '' }; t.players.push(p); t.players.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })); }
+  f(p);
+};
+const show = s => { sheet = s; render(); };
+
+const ACT = {
+  match: b => go('match-' + b.id), back: () => go(trail.pop() || HOME, true), stat: b => { statTab = b.id; render(); }, photo: b => show({ t: 'photo', a: +b.id }), team: b => show({ t: 'team', a: b.id }), rules: () => show({ t: 'rules' }),
+  close: () => { wantVote = wantFav = null; document.activeElement?.blur(); show(null); },
+  night: b => { night = +b.id; render(); },
+  sheet: b => show(b.k === 'end' || b.k === 'wo' ? { t: b.k } : { t: 'pick', a: { k: b.k, s: +b.s } }),
+  refopen: b => { refId = b.id; kits = []; render(); scrollTo(0, 0); },
+  refback: () => { refId = null; render(); scrollTo(0, 0); },
+  login: () => login(),
+  logout: () => { if (SB) Cloud.out(); setRef(''); render(); scrollTo(0, 0); },
+  kick: () => saveRef({ st: 'live', clk: { run: true, at: Date.now(), acc: 0 }, ev: [], kit: [...kits], start: Date.now() }),
+  tv: () => tvOpen(), tvpick: b => { const on = { ...tvOn() }; if (on[b.id]) delete on[b.id]; else on[b.id] = 1; saveSet(s => { s.tv = { ...(s.tv || {}), on }; }); },
+  intro: () => intro(), fav: b => toggleFav(b.k, b.id), mytab: b => { myTab = b.id; render(); }, settings: () => show({ t: 'settings' }), remind: b => { const f = fan(); if (f) { f.rem = +b.v; setFan(f); render(); } },
+  vote: b => castVote(b.id, +b.v), signin: () => show({ t: 'signin' }), google: () => { if (SB) return fanGoogle(); show({ t: 'signin', a: 1 }); document.getElementById('fanname').focus(); }, fanok: () => fanSignIn(), fanout: () => { if (SB) { Cloud.out().then(render); Store.role(); show(null); } else if (arm('fanout')) { setFan(null); show(null); } },
+  kitsheet: () => show({ t: 'kit' }),
+  kit: b => { const d = Store.data.matches[refId] && refDoc(); if (!d) { kits[+b.s] = b.k; return render(); } d.kit = [...(d.kit || [])]; d.kit[+b.s] = b.k; if (!d.kit[0]) d.kit[0] = 'black'; if (!d.kit[1]) d.kit[1] = 'white'; saveRef(d); },
+  take: () => saveRef(refDoc()),
+  clock: () => { const d = refDoc(); if (d.clk.run) stopClock(d); else d.clk = { run: true, at: Date.now(), acc: d.clk.acc }; saveRef(d); },
+  // The goal counts at once; the assist is asked for afterwards.
+  ev: b => { const d = refDoc(), id = Date.now().toString(36); d.ev.push({ id, k: b.k, s: +b.s, p: b.p, t: FF.elapsed(d, Date.now()) }); sheet = b.k === 'g' && b.p ? { t: 'assist', a: id } : null; saveRef(d); },
+  assist: b => { const d = refDoc(), e = d.ev.find(e => e.id === b.id); if (e) e.as = b.p; sheet = null; saveRef(d); },
+  spadd: () => saveSet(s => { (s.sponsors = s.sponsors || []).push({ id: Date.now().toString(36), name: '', logo: '', url: '' }); }),
+  spdel: b => { if (arm('sp' + b.id)) saveSet(s => { s.sponsors.splice(+b.id, 1); }); },
+  spmain: b => saveSet(s => s.sponsors.forEach((x, i) => { x.main = i === +b.id && !x.main; })),
+  aladd: () => saveSet(s => { (s.albums = s.albums || []).push({ id: Date.now().toString(36), title: 'New album', photos: [] }); }),
+  phdel: b => { if (arm('ph' + b.id)) saveSet(s => { const [i, j] = b.id.split('-'); s.albums[i].photos.splice(+j, 1); }); },
+  gk: b => saveTeam(t => { const on = t.players.find(p => p.id === b.id)?.gk; t.players.forEach(p => delete p.gk); if (!on) setPlayer(t, b.id, p => { p.gk = true; }); }),
+  undo: () => { const d = refDoc(); d.ev.pop(); saveRef(d); },
+  delev: b => { const d = refDoc(); d.ev.splice(+b.id, 1); saveRef(d); },
+  pens: () => { const d = refDoc(); stopClock(d); d.pen = { h: [], a: [], o: [], hp: [], ap: [] }; sheet = null; saveRef(d); },
+  pensheet: b => show({ t: 'pen', a: { s: +b.s, so: !!b.so } }),
+  taker: b => show({ t: 'pen', a: { s: +b.s, so: !!b.so, p: b.p } }),
+  kicked: b => {
+    const d = refDoc(), s = +b.s, k = s ? 'a' : 'h';
+    if (b.so) { d.pen[k].push(+b.r); (d.pen[k + 'p'] = d.pen[k + 'p'] || []).push(b.p); d.pen.o.push(k); }
+    else d.ev.push({ id: Date.now().toString(36), k: +b.r ? 'g' : 'pm', ...(+b.r ? { pn: 1 } : {}), s, p: b.p, t: FF.elapsed(d, Date.now()) });
+    sheet = null; saveRef(d);
+  },
+  undopen: () => { const d = refDoc(), k = d.pen.o.pop(); if (k) { d.pen[k].pop(); (d.pen[k + 'p'] || []).pop(); } else delete d.pen; saveRef(d); },
+  finish: () => { const d = refDoc(), p = $('#motm').value; stopClock(d); d.st = 'done'; d.end = Date.now(); if (p) d.motm = p; else delete d.motm; document.activeElement?.blur(); sheet = null; saveRef(d); },
+  walk: b => { sheet = null; saveRef({ st: 'done', wo: +b.s, ev: [], clk: { run: false, at: 0, acc: 0 }, end: Date.now() }); },
+  reopen: () => { if (arm('reopen')) { const d = refDoc(); d.st = 'live'; delete d.end; delete d.wo; delete d.motm; saveRef(d); } },
+  edit: b => { editId = b.id || null; document.activeElement?.blur(); render(); scrollTo(0, 0); },
+  addteam: () => { let i = 1; while (Store.data.teams['t' + i]) i++; editId = 't' + i; Store.save('teams/' + editId, { name: `Team ${i}`, short: '', players: [] }); },
+  cap: b => saveTeam(t => { const on = t.players.find(p => p.id === b.id)?.cap; t.players.forEach(p => delete p.cap); if (!on) setPlayer(t, b.id, p => { p.cap = true; }); }),
+  nologo: () => saveTeam(t => { delete t.logo; }),
+  draw: () => {
+    if (!arm('draw')) return;
+    const ids = teams().map(t => t.id);
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    saveSet(s => { s.slots = {}; FF.GROUPS.forEach((g, x) => [1, 2, 3, 4].forEach(i => { s.slots[g + i] = ids[x * 4 + i - 1]; })); });
+  },
+  lot: b => saveSet(s => { s.lot = s.lot || {}; s.lot[b.id] = Math.max(0, ...Object.values(s.lot)) + 1; }),
+  wipe: async () => { if (arm('wipe')) { saveSet(s => { s.lot = {}; }); for (const id of Object.keys(Store.data.matches)) await Store.save('matches/' + id, null); } },
+};
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]');
+  if (g) return go(g.dataset.go);
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  if (b.dataset.act === 'veil') { if (e.target === b) ACT.close(); return; }
+  ACT[b.dataset.act](b.dataset);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) ACT.close(); });
+
+async function shrink(file, max, cover, jpeg = cover) {
+  const im = await createImageBitmap(file), c = document.createElement('canvas'), q = Math.min(im.width, im.height);
+  if (cover) { c.width = c.height = Math.min(max, q); c.getContext('2d').drawImage(im, (im.width - q) / 2, (im.height - q) / 4, q, q, 0, 0, c.width, c.height); }
+  else { const k = Math.min(1, max / Math.max(im.width, im.height)); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); }
+  return new Promise(r => c.toBlob(r, jpeg ? 'image/jpeg' : 'image/png', .84));
+}
+async function uploadShared(el) {
+  const d = el.dataset, files = [...el.files].slice(0, 30);
+  try {
+    for (const f of files) {
+      const a = await Store.upload(await shrink(f, d.simg ? 500 : 1280, false, !d.simg));
+      saveSet(s => { if (d.simg) s.sponsors[+d.simg].logo = a; else (s.albums[+d.gal].photos = s.albums[+d.gal].photos || []).push(a); });
+    }
+  } catch (x) { uploadFailed(x); }
+}
+function uploadFailed(x) {
+  const w = document.createElement('div');
+  w.className = 'warn'; w.textContent = 'The photo was not uploaded: ' + (x.message || 'try a JPG or PNG image');
+  $('main').prepend(w);
+}
+async function uploadImage(el, what) {
+  const f = el.files[0], id = editId;
+  if (!f) return;
+  try {
+    const a = await Store.upload(await shrink(f, what === 'logo' ? 360 : 420, what !== 'logo'));
+    saveTeam(t => { if (what === 'logo') t.logo = a; else setPlayer(t, what, p => { p.photo = a; }); }, id);
+  } catch (x) { uploadFailed(x); }
+}
+document.addEventListener('change', e => {
+  const el = e.target, d = el.dataset, v = el.value.trim();
+  if (d.up) uploadImage(el, d.up);
+  else if (d.simg || d.gal) uploadShared(el);
+  else if (d.path) saveSet(s => setPath(s, d.path, v));
+  else if (d.t === 'short') saveTeam(t => { t.short = v; });
+  else if (d.t) { if (v) saveTeam(t => { if (d.t === 'name' && letters(t) === autoLetters(t.name)) t.short = ''; t[d.t] = v; }); }
+  else if (d.f) saveTeam(t => setPlayer(t, d.p, p => { p[d.f] = v; }));
+  else if (d.slot) saveSet(s => { s.slots = s.slots || {}; for (const k in s.slots) if (s.slots[k] === v) delete s.slots[k]; if (v) s.slots[d.slot] = v; else delete s.slots[d.slot]; });
+  else if (d.date) { if (v) saveSet(s => { s.dates = s.dates || clone(T.S.dates); s.dates[+d.date] = v; }); }
+  else if (d.set) { const x = d.set === 'slotMin' ? Math.min(60, Math.max(20, +v || 25)) : v; if (x) saveSet(s => { s[d.set] = x; }); }
+  if (route === 'admin' && el.matches('select,input[type=color]')) { el.blur(); later(); }
+});
+document.addEventListener('focusout', () => { if (route === 'admin') setTimeout(later, 60); });
+
+// A new version reloads open pages: put the viewer back where they were.
+window.claude?.hot?.snapshot?.(() => ({ route, param, trail, refId, editId, night }));
+const boot = d => {
+  refId = d.refId || null; editId = d.editId || null; night = d.night ?? null;
+  trail = d.trail || [];
+  const h = location.hash.slice(1), [, n, p] = /^([a-z0-9]+)(?:-(.+))?$/.exec(h) || [];
+  if (PAGES[n]) { route = n; param = p || ''; } else if (PAGES[d.route]) { route = d.route; param = d.param || ''; }
+  Store.onGoogle = fanBack;
+  render(); Store.start(later);
+  if (!d.route) intro();
+};
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+
+</script>
+</body>
+</html>
