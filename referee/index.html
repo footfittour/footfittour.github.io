@@ -1411,7 +1411,7 @@ function pReferee() {
   const score = versus(m, 48);
   if (!d) return `<div class="ref">${head}<div class="board">${score}</div><h2>What are they wearing?</h2>${kitRows(m)}<button class="gbtn y" data-act="kick" ${kits[0] && kits[1] ? '' : 'disabled'}>Kick off<small>${kits[0] && kits[1] ? `${T.S.matchMin} minutes, one half` : 'Choose both shirt colours first'}</small></button><button class="btn o w" data-act="sheet" data-k="wo">A team did not show up (walkover)</button>${tvChoose(m)}</div>`;
   if (m.state === 'done') return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>Result saved</h3><p>If something is wrong, reopen the match and fix it.</p></div>${shootout(m)}${motmText(m)}${cleanText(m)}<button class="btn y w" data-act="refback">Next match</button><button class="btn o w" data-act="reopen">${armed === 'reopen' ? 'Press again to confirm' : 'Reopen match'}</button></div>`;
-  if (d.dev !== Store.DEV) return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>This match is open on another phone</h3><p>If you are taking over as referee, continue here. The other phone will stop.</p></div><button class="btn y w" data-act="take">Continue on this phone</button></div>`;
+  if (d.dev !== Store.DEV) return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>This match is open on another phone</h3><p>If you are taking over as referee, continue here. The other phone will stop.</p></div><button class="btn y w" data-act="take">Continue on this phone</button>${tvChoose(m)}</div>`;
   if (d.pen) {
     const w = FF.penWinner(d.pen, T.S.pens);
     const row = (i, k) => {
@@ -1419,7 +1419,7 @@ function pReferee() {
       const turn = w === null && x.length <= o.length;
       return `<div class="panel"><div class="row">${crest(sideTeam(m, i), 36)}<b class="sp">${esc(sideName(m, i))}</b><div class="pens">${Array.from({ length: n }, (_, j) => `<i class="${j < x.length ? (x[j] ? 'in' : 'out') : ''}"></i>`).join('')}</div></div>${w === null ? `<button class="btn y w" data-act="pensheet" data-s="${i}" data-so="1" ${turn ? '' : 'disabled'}>Next penalty</button>` : ''}</div>`;
     };
-    return `<div class="ref">${head}<div class="board">${score}</div><h2>Penalties</h2>${row(0, 'h')}${row(1, 'a')}${w !== null ? `<h2 style="text-align:center;color:var(--sun)">${esc(sideName(m, w))} win</h2><button class="btn y w" data-act="sheet" data-k="end">End match</button>` : ''}<button class="btn o w" data-act="undopen">${(d.pen.o || []).length ? 'Undo last penalty' : 'Back to match'}</button></div>`;
+    return `<div class="ref">${head}<div class="board">${score}</div><h2>Penalties</h2>${row(0, 'h')}${row(1, 'a')}${w !== null ? `<h2 style="text-align:center;color:var(--sun)">${esc(sideName(m, w))} win</h2><button class="btn y w" data-act="sheet" data-k="end">End match</button>` : ''}<button class="btn o w" data-act="undopen">${(d.pen.o || []).length ? 'Undo last penalty' : 'Back to match'}</button>${tvChoose(m)}</div>`;
   }
   const pad = i => {
     const [c, ink] = KITS[kitOf(m, i)] || KITS.black;
