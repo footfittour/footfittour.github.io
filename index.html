@@ -303,6 +303,9 @@ a.btn{text-decoration:none;color:inherit} a.btn.y{color:#000}
 .note{font-size:14px;line-height:1.7;color:var(--ink)}
 
 .priv{text-align:center} .priv a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
+.vote.ask{border-top:1px solid var(--line);padding-top:16px;gap:12px} .fv .vote.ask{padding:16px 14px;margin-top:6px} .vote.ask h3{font-size:20px;color:var(--sun)} .vote.ask small{color:var(--mute);opacity:1}
+.vote.ask .opts{gap:8px} .vote.ask .opts>button,.live:not(.soon) .vote.ask .opts>button{display:grid;justify-items:center;align-content:start;gap:8px;min-height:92px;padding:12px 4px 10px;background:var(--sun);color:#000;font-weight:700;font-size:13.5px;letter-spacing:-.02em;overflow-wrap:anywhere} .vote.ask .opts>button:active{background:#fff}
+.vote .eq{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#000;color:#fff;font:800 20px/1 var(--display)}
 
 </style>
 </head>
@@ -1107,7 +1110,7 @@ function voteBox(m) {
   if (!sideTeam(m, 0) || !sideTeam(m, 1)) return '';
   const f = fan(), mine = f && f.v[m.id], open = canVote(m), order = m.st === 'groups' ? [0, 2, 1] : [0, 1];
   const name = i => i === 2 ? 'Draw' : esc(sideName(m, i));
-  if (open && mine == null) return `<div class="vote"><p>Who will win?</p><div class="opts">${order.map(i => `<button data-act="vote" data-id="${m.id}" data-v="${i}">${name(i)}</button>`).join('')}</div></div>`;
+  if (open && mine == null) return `<div class="vote ask"><h3>Vote: who will win?</h3><div class="opts">${order.map(i => `<button data-act="vote" data-id="${m.id}" data-v="${i}">${i === 2 ? '<i class="eq" aria-hidden="true">=</i>' : crest(sideTeam(m, i), 34)}<span>${name(i)}</span></button>`).join('')}</div><small>Press your choice. You can change it until kick-off.</small></div>`;
   const { p, sum } = voteShare(m, mine), res = voteResult(m), tag = open ? 'Change it until kick-off' : 'Voting closed';
   const said = mine == null ? '' : res == null ? 'Your vote' : res === mine ? 'Your vote was right' : 'Your vote was wrong';
   // After kick-off everyone sees how the fans voted, big and in one bar.
