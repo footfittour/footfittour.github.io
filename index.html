@@ -274,6 +274,8 @@ a.btn{text-decoration:none;color:inherit} a.btn.y{color:#000}
 .vote .opts{display:flex;gap:6px} .vote .opts>*{position:relative;flex:1 1 0;min-width:0;min-height:48px;padding:6px 8px;border-radius:12px;background:#242424;color:#fff;font-weight:600;line-height:1.15;text-align:center;overflow:hidden}
 .vote .res{display:grid;align-content:center;gap:2px;border:2px solid transparent} .vote .res i{position:absolute;inset:auto auto 0 0;height:4px;background:#fff} .vote .res{padding-bottom:10px} .vote .res{padding-inline:3px} .vote .res span{font-size:12.5px;letter-spacing:-.02em;overflow-wrap:anywhere} .vote .res b{font-size:17px}
 .vote .res.me{border-color:var(--sun)} .vote .res.me i{background:var(--sun)}
+.pcts{display:flex;gap:8px} .pcts>div{flex:1 1 0;min-width:0;display:grid;align-content:start;gap:4px;text-align:center} .pcts>div:first-child{text-align:start} .pcts>div:last-child{text-align:end} .pcts b{font:800 28px/1 var(--display)} .pcts span{font-size:13px;font-weight:600;line-height:1.2;overflow-wrap:anywhere} .pcts>div:nth-child(2):not(:last-child){flex:none} .fv .pcts b{font-size:24px} .fv .pcts span{font-size:12px;letter-spacing:-.02em} .pcts .me span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.split{display:flex;gap:3px;height:14px;border-radius:7px;overflow:hidden} .split i{flex:0 1 0;min-width:4px;background:var(--sun)} .split .s2{background:#777} .split .s1{background:#fff} .live:not(.soon) .split .s0{background:#000} .live:not(.soon) .split .s2{background:#8a6d00}
 .fv{display:grid;align-content:start;background:var(--card);border:1px solid var(--line);border-radius:var(--r)} .fv .fix{border:0} .fv .vote{padding:4px 14px 14px}
 .live .vote{margin-top:16px} .live:not(.soon) .vote .opts>*{background:#000} .live:not(.soon) .vote .res.me{border-color:#fff}
 .goog{display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#1f1f1f} .bad{color:var(--red);min-height:1.300em;font-size:14px} .rank .mine{background:#1c1a08}
@@ -1089,9 +1091,11 @@ const canVote = m => m.state === 'next' && !!sideTeam(m, 0) && !!sideTeam(m, 1);
 const voteResult = m => m.state !== 'done' ? null : m.st !== 'groups' ? m.win : m.score[0] === m.score[1] ? 2 : m.score[0] > m.score[1] ? 0 : 1;
 const FANS = ['Omar Hany', 'Youssef Adel', 'Nour Khaled', 'Karim Fathy', 'Salma Tarek', 'Hassan Magdy', 'Mariam Sherif', 'Ali Mostafa'];
 const demoPick = (n, m) => hash(n + m.id) % (m.st === 'groups' ? 3 : 2);
+// The trial (settings.demo) shows made-up votes, with the real ones added on top. They go away with demo.
+const demoVotes = m => [0, 1, 2].map(i => T.S.demo && (i < 2 || m.st === "groups") ? 20 + hash(m.id + i) % (i === 2 ? 40 : 90) : 0);
 function voteShare(m, mine) {
-  if (SB) { const n = Cloud.counts[m.id] || [0, 0, 0], sum = n[0] + n[1] + n[2] || 1, p = n.map(x => Math.round(x / sum * 100)); if (n[0] + n[1] + n[2]) p[p[0] >= p[1] ? 0 : 1] += 100 - p[0] - p[1] - p[2]; return { p, sum: n[0] + n[1] + n[2] }; }
-  const n = [0, 1, 2].map(i => i === 2 && m.st !== 'groups' ? 0 : T.S.demo ? 20 + hash(m.id + i) % (i === 2 ? 40 : 90) : 0);
+  if (SB) { const real = Cloud.counts[m.id] || [0, 0, 0], n = demoVotes(m).map((x, i) => x + real[i]), sum = n[0] + n[1] + n[2] || 1, p = n.map(x => Math.round(x / sum * 100)); if (n[0] + n[1] + n[2]) p[p[0] >= p[1] ? 0 : 1] += 100 - p[0] - p[1] - p[2]; return { p, sum: n[0] + n[1] + n[2] }; }
+  const n = demoVotes(m);
   if (mine != null) n[mine]++;
   const sum = n[0] + n[1] + n[2] || 1, p = n.map(x => Math.round(x / sum * 100));
   p[0] += 100 - p[0] - p[1] - p[2];
@@ -1104,9 +1108,11 @@ function voteBox(m) {
   if (open && mine == null) return `<div class="vote"><p>Who will win?</p><div class="opts">${order.map(i => `<button data-act="vote" data-id="${m.id}" data-v="${i}">${name(i)}</button>`).join('')}</div></div>`;
   const { p, sum } = voteShare(m, mine), res = voteResult(m), tag = open ? 'Change it until kick-off' : 'Voting closed';
   const said = mine == null ? '' : res == null ? 'Your vote' : res === mine ? 'Your vote was right' : 'Your vote was wrong';
-  return `<div class="vote"><p>${said || 'Fans’ votes'}<span>${tag}</span></p><div class="opts">${order.map(i => `<${open ? `button data-act="vote" data-id="${m.id}" data-v="${i}" aria-pressed="${mine === i}"` : 'div'} class="res ${mine === i ? 'me' : ''} ${res === i ? 'won' : ''}"><i style="width:${p[i]}%"></i><span>${name(i)}</span><b>${p[i]}%</b></${open ? 'button' : 'div'}>`).join('')}</div><small>${sum} votes</small></div>`;
+  // After kick-off everyone sees how the fans voted, big and in one bar.
+  if (!open) return `<div class="vote shut"><p>${said || "Fans’ votes"}<span>${tag}</span></p>${sum ? `<div class="pcts">${order.map(i => `<div class="${mine === i ? "me" : ""}"><b>${p[i]}%</b><span>${name(i)}</span></div>`).join("")}</div><div class="split" aria-hidden="true">${order.map(i => p[i] ? `<i class="s${i}" style="flex-grow:${p[i]}"></i>` : "").join("")}</div><small>${sum} ${sum === 1 ? "vote" : "votes"}</small>` : "<small>Nobody voted on this match.</small>"}</div>`;
+  return `<div class="vote"><p>${said || "Fans’ votes"}<span>${tag}</span></p><div class="opts">${order.map(i => `<${open ? `button data-act="vote" data-id="${m.id}" data-v="${i}" aria-pressed="${mine === i}"` : 'div'} class="res ${mine === i ? 'me' : ''} ${res === i ? 'won' : ''}"><i style="width:${p[i]}%"></i><span>${name(i)}</span><b>${p[i]}%</b></${open ? 'button' : 'div'}>`).join('')}</div><small>${sum} ${sum === 1 ? "vote" : "votes"}</small></div>`;
 }
-const withVote = m => m.state === 'next' ? `<div class="fv">${fixture(m)}${voteBox(m)}</div>` : fixture(m);
+const withVote = m => m.state === 'next' || m.state === 'live' || (sideTeam(m, 0) && sideTeam(m, 1) && voteShare(m, fan()?.v[m.id]).sum) ? `<div class="fv">${fixture(m)}${voteBox(m)}</div>` : fixture(m);
 function castVote(id, v) {
   const m = T.byId[id], f = fan();
   if (!m || !canVote(m)) return show({ t: 'closed' });   // kick-off came while the page was open
@@ -1411,7 +1417,7 @@ function pReferee() {
   const score = versus(m, 48);
   if (!d) return `<div class="ref">${head}<div class="board">${score}</div><h2>What are they wearing?</h2>${kitRows(m)}<button class="gbtn y" data-act="kick" ${kits[0] && kits[1] ? '' : 'disabled'}>Kick off<small>${kits[0] && kits[1] ? `${T.S.matchMin} minutes, one half` : 'Choose both shirt colours first'}</small></button><button class="btn o w" data-act="sheet" data-k="wo">A team did not show up (walkover)</button>${tvChoose(m)}</div>`;
   if (m.state === 'done') return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>Result saved</h3><p>If something is wrong, reopen the match and fix it.</p></div>${shootout(m)}${motmText(m)}${cleanText(m)}<button class="btn y w" data-act="refback">Next match</button><button class="btn o w" data-act="reopen">${armed === 'reopen' ? 'Press again to confirm' : 'Reopen match'}</button></div>`;
-  if (d.dev !== Store.DEV) return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>This match is open on another phone</h3><p>If you are taking over as referee, continue here. The other phone will stop.</p></div><button class="btn y w" data-act="take">Continue on this phone</button></div>`;
+  if (d.dev !== Store.DEV) return `<div class="ref">${head}<div class="board">${score}</div><div class="empty"><h3>This match is open on another phone</h3><p>If you are taking over as referee, continue here. The other phone will stop.</p></div><button class="btn y w" data-act="take">Continue on this phone</button>${tvChoose(m)}</div>`;
   if (d.pen) {
     const w = FF.penWinner(d.pen, T.S.pens);
     const row = (i, k) => {
@@ -1419,7 +1425,7 @@ function pReferee() {
       const turn = w === null && x.length <= o.length;
       return `<div class="panel"><div class="row">${crest(sideTeam(m, i), 36)}<b class="sp">${esc(sideName(m, i))}</b><div class="pens">${Array.from({ length: n }, (_, j) => `<i class="${j < x.length ? (x[j] ? 'in' : 'out') : ''}"></i>`).join('')}</div></div>${w === null ? `<button class="btn y w" data-act="pensheet" data-s="${i}" data-so="1" ${turn ? '' : 'disabled'}>Next penalty</button>` : ''}</div>`;
     };
-    return `<div class="ref">${head}<div class="board">${score}</div><h2>Penalties</h2>${row(0, 'h')}${row(1, 'a')}${w !== null ? `<h2 style="text-align:center;color:var(--sun)">${esc(sideName(m, w))} win</h2><button class="btn y w" data-act="sheet" data-k="end">End match</button>` : ''}<button class="btn o w" data-act="undopen">${(d.pen.o || []).length ? 'Undo last penalty' : 'Back to match'}</button></div>`;
+    return `<div class="ref">${head}<div class="board">${score}</div><h2>Penalties</h2>${row(0, 'h')}${row(1, 'a')}${w !== null ? `<h2 style="text-align:center;color:var(--sun)">${esc(sideName(m, w))} win</h2><button class="btn y w" data-act="sheet" data-k="end">End match</button>` : ''}<button class="btn o w" data-act="undopen">${(d.pen.o || []).length ? 'Undo last penalty' : 'Back to match'}</button>${tvChoose(m)}</div>`;
   }
   const pad = i => {
     const [c, ink] = KITS[kitOf(m, i)] || KITS.black;
@@ -1486,7 +1492,7 @@ function render() {
   const solo = route === 'referee' || route === 'admin', stage = STNAME[route] ? 'groups' : ['gallery', 'album', 'sponsors', 'about', 'fans', 'profile'].includes(route) ? 'more' : route === 'match' ? (T.byId[param]?.state === 'live' ? 'live' : 'schedule') : route;
   const loading = ['loading', 'slow'].includes(Store.status) && !Object.keys(Store.data.teams).length;
   const page = loading ? '<div class="empty">Loading the tournament…</div>' : route === 'admin' && SB && !Store.canEdit ? pLogin() : route === 'admin' && Store.canEdit === false ? '<div class="empty">This page is for the organisers only.</div>' : PAGES[route]();
-  const notes = (WARN[Store.status] ? `<div class="warn" role="status">${WARN[Store.status]}</div>` : '') + (T.S.demo ? `<div class="demo">${IS_REF && !SB ? 'Trial version: not connected to the Live page yet' : 'Trial version: teams, players and results are not real'}</div>` : '');
+  const notes = (WARN[Store.status] ? `<div class="warn" role="status">${WARN[Store.status]}</div>` : '') + (T.S.demo ? `<div class="demo">${IS_REF && !SB ? 'Trial version: not connected to the Live page yet' : 'Trial version: teams, players, votes and results are not real'}</div>` : '');
   const bar = `<header class="top"><div class="wrap"><button class="brand" data-act="intro" aria-label="FootFit, play the opening"><img src="${MARK}" alt=""><img class="word" src="${WORD}" alt="FootFit"></button><span class="t sp">${esc(T.S.name)}</span><button class="info" data-go="profile" aria-label="${fan() ? 'My profile' : 'Sign in'}">${fan() ? esc(autoLetters(fan().name)) : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>'}</button></div></header>`;
   const nav = `<nav class="nav"><div class="wrap">${NAV.map(([k, n]) => `<button class="${stage === k ? 'on' : ''}" data-go="${k}" ${stage === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${n}${k === 'live' && T.matches.some(m => m.state === 'live') ? '<i class="dot"></i>' : ''}</button>`).join('')}</div></nav>`;
   $('#app').innerHTML = route === 'referee' ? notes + page : `${bar}${notes}<main class="wrap">${page}</main>${solo ? '' : nav}`;
