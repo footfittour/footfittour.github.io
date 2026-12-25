@@ -1681,7 +1681,10 @@ const boot = d => {
   const back = SB && /[?&](code|error)=/.test(location.search);   // back from Google: straight to the page, no opening
   Store.onGoogle = fanBack;
   render(); Store.start(later);
-  if (!d.route && !back) intro();
+  // The opening plays at most once every two hours on each phone; pressing the logo plays it any time.
+  let seen = 0;
+  try { seen = +localStorage.ffIntro || 0; } catch {}
+  if (!d.route && !back && Math.abs(Date.now() - seen) > 2 * 3600e3) { try { localStorage.ffIntro = Date.now(); } catch {} intro(); }
 };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 
