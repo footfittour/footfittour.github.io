@@ -1388,24 +1388,25 @@ function pFans() {
     ;
 }
 
-/* The organiser's dashboard, in the referee app only. The server gives it to organisers and to nobody else (server/007-dashboard.sql). */
-let refTab = 'play', dash = null, dashErr = '', dashAt = 0, passMsg = '';
-const isBoss = () => !!SB && Cloud.role === 'organiser';
-const refTabs = () => isBoss() ? `<div class="seg">${[['play', 'Refereeing'], ['dash', 'Dashboard']].map(([k, n]) => `<button class="${refTab === k ? 'on' : ''}" data-act="reftab" data-id="${k}" aria-pressed="${refTab === k}">${n}</button>`).join('')}</div>` : '';
+/* The dashboard, in the referee app only. Referees get it without the list of who signed up: the server never sends them that list (server/007-dashboard.sql). */
+let refTab = 'play', dash = null, dashErr = '', dashAt = 0, passMsg = '', allVoters = false;
+const isBoss = () => !!SB && Cloud.role === 'organiser', hasDash = () => !!SB && !!Cloud.role;
+const refTabs = () => hasDash() ? `<div class="seg">${[['play', 'Refereeing'], ['dash', 'Dashboard']].map(([k, n]) => `<button class="${refTab === k ? 'on' : ''}" data-act="reftab" data-id="${k}" aria-pressed="${refTab === k}">${n}</button>`).join('')}</div>` : '';
 async function loadDash() {
   dashAt = Date.now();
   try { dash = await Cloud.dash(); dashErr = ''; } catch (e) { dashErr = e.code === 'unavailable' ? 'No connection. These numbers may be old.' : 'The dashboard did not open. Sign in again.'; }
   later();
 }
-setInterval(() => { if (refTab === 'dash' && !refId && isBoss() && refUser && !document.hidden && Date.now() - dashAt > 9000) loadDash(); }, 1000);
+setInterval(() => { if (refTab === 'dash' && !refId && hasDash() && refUser && !document.hidden && Date.now() - dashAt > 9000) loadDash(); }, 1000);
 const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 function pDash() {
   const d = dash, tile = (n, t, s = '') => `<div class="dt"><b class="num">${n}</b><span>${t}</span>${s ? `<small class="mute">${s}</small>` : ''}</div>`;
   if (!d) return dashErr ? `<div class="empty">${dashErr}</div>` : '<div class="empty">Loading…</div>';
+  const rank = isBoss() || allVoters ? d.rank : d.rank.slice(0, 10);   // referees see the top 10 first
   return (dashErr ? `<p class="bad" role="alert">${dashErr}</p>` : '')
     + `<div class="dts">${tile(d.active, 'Using the app now')}${tile(d.live, 'Watching live now', `${d.tv} on FootFit TV`)}${tile(d.fans, 'Signed up', `${d.ready} gave name and mobile`)}${tile(d.voters, 'People who voted', `${d.votes} vote${d.votes === 1 ? '' : 's'} in total`)}</div>`
-    + `<h2>Voters by rank</h2>` + (d.rank.length ? `<div class="tbl dl"><table><thead><tr><th></th><th class="n">Name</th><th>Votes</th><th>Correct</th></tr></thead><tbody>${d.rank.map(x => `<tr><td><span class="pos ${x.place === 1 && x.correct ? 'q' : ''}">${x.place}</span></td><td class="n"><bdi>${esc(x.name)}</bdi></td><td>${x.votes}</td><td class="p">${x.correct}</td></tr>`).join('')}</tbody></table></div>${d.voters > d.rank.length ? `<p class="mute sm">First ${d.rank.length} of ${d.voters}.</p>` : ''}` : '<div class="empty">No votes yet.</div>')
-    + `<h2>Signed up</h2>` + (d.people.length ? `<div class="rank">${d.people.map(x => `<div class="row pr"><div class="sp"><b><bdi>${x.name ? esc(x.name) : 'No name yet'}</bdi></b><div class="mute sm">${x.phone ? `<span class="num">${esc(x.phone)}</span> · ` : ''}${esc(x.email)}</div></div><div class="mute sm">${esc(when(x.joined))}<br>${x.name ? `${x.votes} vote${x.votes === 1 ? '' : 's'}` : 'Not finished'}</div></div>`).join('')}</div>${d.fans > d.people.length ? `<p class="mute sm">Newest ${d.people.length} of ${d.fans}.</p>` : ''}` : '<div class="empty">Nobody has signed up yet.</div>')
+    + `<h2>Voters by rank</h2>` + (d.rank.length ? `<div class="tbl dl"><table><thead><tr><th></th><th class="n">Name</th><th>Votes</th><th>Correct</th></tr></thead><tbody>${rank.map(x => `<tr><td><span class="pos ${x.place === 1 && x.correct ? 'q' : ''}">${x.place}</span></td><td class="n"><bdi>${esc(x.name)}</bdi></td><td>${x.votes}</td><td class="p">${x.correct}</td></tr>`).join('')}</tbody></table></div>${!isBoss() && d.rank.length > 10 ? `<button class="btn o w" data-act="allvoters" aria-expanded="${allVoters}">${allVoters ? 'Show top 10' : 'See all'}</button>` : ''}${rank.length === d.rank.length && d.voters > d.rank.length ? `<p class="mute sm">First ${d.rank.length} of ${d.voters}.</p>` : ''}` : '<div class="empty">No votes yet.</div>')
+    + (!isBoss() || !d.people ? '' : `<h2>Signed up</h2>` + (d.people.length ? `<div class="rank">${d.people.map(x => `<div class="row pr"><div class="sp"><b><bdi>${x.name ? esc(x.name) : 'No name yet'}</bdi></b><div class="mute sm">${x.phone ? `<span class="num">${esc(x.phone)}</span> · ` : ''}${esc(x.email)}</div></div><div class="mute sm">${esc(when(x.joined))}<br>${x.name ? `${x.votes} vote${x.votes === 1 ? '' : 's'}` : 'Not finished'}</div></div>`).join('')}</div>${d.fans > d.people.length ? `<p class="mute sm">Newest ${d.people.length} of ${d.fans}.</p>` : ''}` : '<div class="empty">Nobody has signed up yet.</div>'))
     + `<section class="panel"><h3>Change my password</h3><label class="f" for="np">New password<input id="np" type="password" autocomplete="new-password" minlength="8"></label><p class="sm" id="npm" role="status">${passMsg}</p><button class="btn w" data-act="newpass">Save new password</button></section>`;
 }
 async function newPass() {
@@ -1672,7 +1673,7 @@ function pReferee() {
   if (!refId) {
     const n = night ?? curNight(), ms = T.matches.filter(m => m.night === n).sort(byOrder);
     const part = (h, st) => { const l = st === 'live' ? T.matches.filter(m => m.state === 'live').sort(byOrder) : ms.filter(m => m.state === st); return l.length ? `<h2>${h}</h2>${[1, 2].map(c => st === 'next' && l.find(m => m.court === c && onCourt(m))).filter(Boolean).map(m => `<p class="lock">Court ${m.court} is busy. Its next match opens when ${esc(sideName(onCourt(m), 0))} v ${esc(sideName(onCourt(m), 1))} ends.</p>`).join('')}${l.map(m => fixture(m, 'refopen', !sideTeam(m, 0) || !sideTeam(m, 1) || (st === 'next' && !!onCourt(m)))).join('')}` : ''; };
-    return `<div class="ref"><div class="row"><img src="${MARK}" alt="FootFit" style="height:44px"><div class="sp"><h2>${refTab === 'dash' && isBoss() ? 'Dashboard' : 'Choose your match'}</h2><span class="mute sm">Signed in as ${esc(refUser)}</span></div><button class="btn o" data-act="logout">Sign out</button></div>${refTabs()}${refTab === 'dash' && isBoss() ? pDash() + '</div>' : `${nightTabs(n)}${part('Playing now', 'live')}${part('To play', 'next')}${part('Finished', 'done')}</div>`}`;
+    return `<div class="ref"><div class="row"><img src="${MARK}" alt="FootFit" style="height:44px"><div class="sp"><h2>${refTab === 'dash' && hasDash() ? 'Dashboard' : 'Choose your match'}</h2><span class="mute sm">Signed in as ${esc(refUser)}</span></div><button class="btn o" data-act="logout">Sign out</button></div>${refTabs()}${refTab === 'dash' && hasDash() ? pDash() + '</div>' : `${nightTabs(n)}${part('Playing now', 'live')}${part('To play', 'next')}${part('Finished', 'done')}</div>`}`;
   }
   const m = T.byId[refId], d = m.d;
   const head = `<div class="row"><button class="btn o" data-act="refback">Matches</button><span class="sp mute sm">${esc(matchName(m))} · Court ${m.court}</span>${d ? saveNote() : ''}</div>`;
@@ -1835,8 +1836,8 @@ const ACT = {
   sheet: b => show(b.k === 'end' || b.k === 'wo' ? { t: b.k } : { t: 'pick', a: { k: b.k, s: +b.s } }),
   refopen: b => { refId = b.id; kits = []; render(); scrollTo(0, 0); },
   refback: () => { refId = null; render(); scrollTo(0, 0); },
-  login: () => login(), reftab: b => { refTab = b.id; passMsg = ''; const i = $('#np'); if (i) i.value = ''; if (refTab === 'dash') loadDash(); render(); scrollTo(0, 0); }, newpass: () => newPass(),
-  logout: () => { if (SB) { Cloud.out(); const i = $('#np'); if (i) i.value = ''; refTab = 'play'; dash = null; } setRef(''); render(); scrollTo(0, 0); },
+  login: () => login(), reftab: b => { refTab = b.id; passMsg = ''; const i = $('#np'); if (i) i.value = ''; if (refTab === 'dash') loadDash(); render(); scrollTo(0, 0); }, newpass: () => newPass(), allvoters: () => { allVoters = !allVoters; render(); },
+  logout: () => { if (SB) { Cloud.out(); const i = $('#np'); if (i) i.value = ''; refTab = 'play'; dash = null; allVoters = false; } setRef(''); render(); scrollTo(0, 0); },
   kick: () => saveRef({ st: 'live', clk: { run: true, at: Date.now(), acc: 0 }, ev: [], kit: [...kits], start: Date.now() }),
   tv: () => tvOpen(), tvpick: b => tvPick(b.id),
   intro: () => intro(), fav: b => toggleFav(b.k, b.id), mytab: b => { myTab = b.id; render(); }, settings: () => show({ t: 'settings' }), remind: b => remind(+b.v), remindtest: () => remindTest(),
