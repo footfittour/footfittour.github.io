@@ -338,6 +338,9 @@ html[lang=ar] .ar :is(h2,.btn,input,p,label){font-family:var(--body)}
 .dl td.n{font-weight:600;overflow-wrap:anywhere}
 .lock{border:1px solid var(--red);border-radius:10px;padding:10px 12px;font-size:14px}
 
+/* registration, the organiser's side */
+.rgs{display:grid;gap:10px} .rg{display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px} .rg img,.rg .noimg{width:96px;height:96px;border-radius:12px;object-fit:cover;flex:none;background:#1a1a1a} .rg .btn{min-height:44px;margin-top:8px} .rgt{width:100%;text-align:start}
+
 </style>
 </head>
 <body>
@@ -604,6 +607,8 @@ const Cloud = SB && (() => {
   C.saveFan = f => api('/rest/v1/profiles?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: C.user.id, name: f.name, phone: f.ph, teams: f.t || [], players: f.p || [], reminder: f.rem || 0 } });
   C.vote = (id, v) => api('/rest/v1/rpc/cast_vote', { method: 'POST', body: { p_match: id, p_pick: v } });
   C.tv = (add, remove) => api('/rest/v1/rpc/set_tv', { method: 'POST', body: { p_add: add, p_remove: remove } });
+  C.reg = (what, body = {}) => api('/rest/v1/rpc/reg_' + what, { method: 'POST', body });
+  C.unload = name => api('/storage/v1/object/photos/' + encodeURIComponent(name), { method: 'DELETE' });
   C.dash = () => api('/rest/v1/rpc/dashboard', { method: 'POST', body: {} });
   C.newPass = password => api('/auth/v1/user', { method: 'PUT', body: { password } });
   // Tells the dashboard that one more app is open, and whether it is on a live match. A random number, never the account.
@@ -800,7 +805,7 @@ const AR = {
   // statistics
   'Goals': 'الأهداف', 'Assists': 'الأسيست', 'Clean sheets': 'شباك نظيفة', 'Man of match': 'رجل المباراة', 'Fair play': 'اللعب النظيف', 'Top scorer so far': 'الهداف حتى الآن', 'Most assists so far': 'الأكثر أسيست حتى الآن', 'Most clean sheets so far': 'الأكثر شباك نظيفة حتى الآن', 'Most awards so far': 'الأكثر جوايز حتى الآن', 'Shared lead': 'صدارة مشتركة', 'The list starts with the first matches.': 'القايمة هتبدأ مع أول المباريات.', 'Fewest points is best: warning 1, red card 2, expelled 4.': 'الأقل نقط هو الأفضل: الإنذار 1، الكارت الأحمر 2، الطرد النهائي 4.',
   // TV
-  'Watch on FootFit TV': 'شاهد على FootFit TV', 'Back to score': 'رجوع للنتيجة', 'Trial video': 'فيديو تجريبي', 'Trial video: a real match from another tournament.': 'فيديو تجريبي: مباراة حقيقية من بطولة تانية.', 'Commentary:': 'تعليق:', 'The score is hidden here, so no goal is given away before you see it.': 'النتيجة مش ظاهرة هنا، عشان ماتعرفش الجول قبل ما تشوفه.', 'The next match starts soon.': 'المباراة التالية هتبدأ قريب.', 'Remove from FootFit TV': 'شيلها من FootFit TV', 'Show this match on FootFit TV': 'اعرض المباراة دي على FootFit TV',
+  'Watch on FootFit TV': 'شاهد على FootFit TV', 'Back to score': 'رجوع للنتيجة', 'Trial video': 'فيديو تجريبي', 'Commentary:': 'تعليق:', 'The score is hidden here, so no goal is given away before you see it.': 'النتيجة مش ظاهرة هنا، عشان ماتعرفش الجول قبل ما تشوفه.', 'The next match starts soon.': 'المباراة التالية هتبدأ قريب.', 'Remove from FootFit TV': 'شيلها من FootFit TV', 'Show this match on FootFit TV': 'اعرض المباراة دي على FootFit TV',
   // votes
   'Vote: who will win?': 'صوّت: مين هيكسب؟', 'Draw': 'تعادل', 'Your vote': 'تصويتك', 'Change it until kick-off. Percentages show after that.': 'تقدر تغيّره لحد بداية المباراة. النسب هتظهر بعدها.', 'Fans’ votes': 'تصويت الجمهور', 'Your vote was right': 'توقعك صح', 'Your vote was wrong': 'توقعك غلط', 'Voting closed': 'التصويت اتقفل', 'Nobody voted on this match.': 'محدش صوّت على المباراة دي.', 'Voting is closed': 'التصويت اتقفل', 'This match has kicked off. Your vote was not sent.': 'المباراة بدأت، وصوتك ماتبعتش.', 'Right': 'صح', 'Wrong': 'غلط',
   'Fan votes': 'تصويت الجمهور', 'Vote and win': 'صوّت واكسب', 'Your account': 'حسابك', 'Choose the winner before each match. The fan with the most correct votes wins. One account for each mobile number.': 'اختار الفايز قبل كل مباراة. صاحب أكتر توقعات صح هو اللي يكسب. حساب واحد لكل رقم موبايل.', 'Open for voting': 'مفتوحة للتصويت', 'Most correct votes': 'أكتر توقعات صح', 'The list starts with the first votes.': 'القايمة هتبدأ مع أول الأصوات.',
@@ -1003,7 +1008,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelec
 function tvSync() {
   const box = document.querySelector('.tvi'); if (!box) return;
   const m = tvNow(), n = tvNext(), side = (x, i) => `<div class="side">${sideArt(x, i, 72)}<span>${esc(sideName(x, i))}</span></div>`, by = esc(tvSet().voice || '');
-  const html = (T.S.demo && tvSet().url ? '<p class="mute sm">Trial video: a real match from another tournament.</p>' : '') + (m ? `<div class="tvm">${side(m, 0)}<span class="mute">${esc(matchName(m))}<br>Court ${m.court}</span>${side(m, 1)}</div>${by ? `<p>Commentary: <b>${by}</b></p>` : ''}<p class="mute sm">The score is hidden here, so no goal is given away before you see it.</p>` : '<p>The next match starts soon.</p>')
+  const html = (T.S.demo && tvSet().url ? '<p class="mute sm">Trial video</p>' : '') + (m ? `<div class="tvm">${side(m, 0)}<span class="mute">${esc(matchName(m))}<br>Court ${m.court}</span>${side(m, 1)}</div>${by ? `<p>Commentary: <b>${by}</b></p>` : ''}<p class="mute sm">The score is hidden here, so no goal is given away before you see it.</p>` : '<p>The next match starts soon.</p>')
     + (n ? `<div class="tvn"><span class="mute sm">Next on FootFit TV, ${esc(time12(n.min))}</span><b>${esc(sideName(n, 0))} v ${esc(sideName(n, 1))}</b></div>` : '') + strip();
   if (box.dataset.h !== LANG + html) { box.dataset.h = LANG + html; box.innerHTML = html; speak(box); }
 }
@@ -1651,7 +1656,7 @@ function pReferee() {
   if (!refId) {
     const n = night ?? curNight(), ms = T.matches.filter(m => m.night === n).sort(byOrder);
     const part = (h, st) => { const l = st === 'live' ? T.matches.filter(m => m.state === 'live').sort(byOrder) : ms.filter(m => m.state === st); return l.length ? `<h2>${h}</h2>${[1, 2].map(c => st === 'next' && l.find(m => m.court === c && onCourt(m))).filter(Boolean).map(m => `<p class="lock">Court ${m.court} is busy. Its next match opens when ${esc(sideName(onCourt(m), 0))} v ${esc(sideName(onCourt(m), 1))} ends.</p>`).join('')}${l.map(m => fixture(m, 'refopen', !sideTeam(m, 0) || !sideTeam(m, 1) || (st === 'next' && !!onCourt(m)))).join('')}` : ''; };
-    return `<div class="ref"><div class="row"><img src="${MARK}" alt="FootFit" style="height:44px"><div class="sp"><h2>${refTab === 'dash' && isBoss() ? 'Dashboard' : 'Choose your match'}</h2><span class="mute sm">Signed in as ${esc(refUser)}</span></div><button class="btn o" data-act="logout">Sign out</button></div>${refTabs()}${refTab === 'dash' && isBoss() ? pDash() + '</div>' : `${nightTabs(n)}${part('Playing now', 'live')}${part('To play', 'next')}${part('Finished', 'done')}</div>`}`;
+    return `<div class="ref"><div class="row"><img src="${MARK}" alt="FootFit" style="height:44px"><div class="sp"><h2>${refTitle()}</h2><span class="mute sm">Signed in as ${esc(refUser)}</span></div><button class="btn o" data-act="logout">Sign out</button></div>${refTabs()}${refTab === 'dash' && hasDash() ? pDash() + '</div>' : refTab === 'reg' && isBoss() ? pReg() + '</div>' : `${nightTabs(n)}${part('Playing now', 'live')}${part('To play', 'next')}${part('Finished', 'done')}</div>`}`;
   }
   const m = T.byId[refId], d = m.d;
   const head = `<div class="row"><button class="btn o" data-act="refback">Matches</button><span class="sp mute sm">${esc(matchName(m))} · Court ${m.court}</span>${d ? saveNote() : ''}</div>`;
@@ -1814,8 +1819,8 @@ const ACT = {
   sheet: b => show(b.k === 'end' || b.k === 'wo' ? { t: b.k } : { t: 'pick', a: { k: b.k, s: +b.s } }),
   refopen: b => { refId = b.id; kits = []; render(); scrollTo(0, 0); },
   refback: () => { refId = null; render(); scrollTo(0, 0); },
-  login: () => login(), reftab: b => { refTab = b.id; passMsg = ''; const i = $('#np'); if (i) i.value = ''; if (refTab === 'dash') loadDash(); render(); scrollTo(0, 0); }, newpass: () => newPass(),
-  logout: () => { if (SB) { Cloud.out(); const i = $('#np'); if (i) i.value = ''; refTab = 'play'; dash = null; } setRef(''); render(); scrollTo(0, 0); },
+  login: () => login(), reftab: b => { refTab = b.id; passMsg = ''; const i = $('#np'); if (i) i.value = ''; if (refTab === 'dash') loadDash(); if (refTab === 'reg') { regId = null; regErr = ''; loadReg(); } render(); scrollTo(0, 0); }, newpass: () => newPass(), allvoters: () => { allVoters = !allVoters; render(); },
+  logout: () => { if (SB) { Cloud.out(); const i = $('#np'); if (i) i.value = ''; refTab = 'play'; dash = null; allVoters = false; regs = regPics = regId = null; } setRef(''); render(); scrollTo(0, 0); },
   kick: () => saveRef({ st: 'live', clk: { run: true, at: Date.now(), acc: 0 }, ev: [], kit: [...kits], start: Date.now() }),
   tv: () => tvOpen(), tvpick: b => tvPick(b.id),
   intro: () => intro(), fav: b => toggleFav(b.k, b.id), mytab: b => { myTab = b.id; render(); }, settings: () => show({ t: 'settings' }), remind: b => remind(+b.v), remindtest: () => remindTest(),
@@ -1867,7 +1872,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b || b.disabled) return;
   if (b.dataset.act === 'veil') { if (e.target === b) ACT.close(); return; }
-  ACT[b.dataset.act](b.dataset);
+  (ACT[b.dataset.act] || (IS_REF && REG[b.dataset.act]))(b.dataset);
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) ACT.close(); });
 
@@ -1902,6 +1907,7 @@ async function uploadImage(el, what) {
 document.addEventListener('change', e => {
   const el = e.target, d = el.dataset, v = el.value.trim();
   if (el.id === 'lu') { loginAs = el.value; return; }
+  if ('regend' in d) { saveSet(s => { s.reg = { ...(s.reg || {}), until: v }; }); return; }
   if (d.up) uploadImage(el, d.up);
   else if (d.simg || d.gal) uploadShared(el);
   else if (d.path) saveSet(s => setPath(s, d.path, v));
