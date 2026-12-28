@@ -522,13 +522,14 @@ const Cloud = SB && (() => {
   // The two apps can share one address, so each keeps its own sign-in.
   const KEY = IS_REF ? 'ffAuthRef' : 'ffAuth', C = { user: null, role: '', staffName: '', me: null, counts: {}, fans: [] };
   let auth = null, refreshing = null;
-  try { auth = JSON.parse(localStorage[KEY] || 'null'); } catch {}
+  const stored = () => { try { return JSON.parse(localStorage[KEY] || 'null'); } catch { return null; } };
+  auth = stored();
   const setAuth = a => {
-    auth = a && { access_token: a.access_token, refresh_token: a.refresh_token, until: Date.now() + (a.expires_in || 3600) * 1000, user: a.user || auth?.user };
+    auth = a && { access_token: a.access_token, refresh_token: a.refresh_token, until: Date.now() + (a.expires_in || 3600) * 1000, user: a.user || auth?.user, role: auth?.role, name: auth?.name };
     C.user = auth?.user || null;
     try { auth ? localStorage[KEY] = JSON.stringify(auth) : localStorage.removeItem(KEY); } catch {}
   };
-  C.user = auth?.user || null;
+  C.user = auth?.user || null; C.role = auth?.role || ''; C.staffName = auth?.name || '';   // known before the first answer, also with no connection
   const forget = () => { setAuth(null); C.role = C.staffName = ''; C.me = null; };
 
   async function send(path, { method = 'GET', body, headers = {}, token } = {}) {
@@ -546,8 +547,11 @@ const Cloud = SB && (() => {
   async function token() {
     if (!auth) return '';
     if (auth.until - Date.now() > 60000) return auth.access_token;
+    // Another open copy of the app may have renewed the sign-in already: its newer one is used, never a sign-out.
+    const other = stored();
+    if (other && other.refresh_token !== auth.refresh_token && other.user?.id === auth.user?.id) { auth = other; if (auth.until - Date.now() > 60000) return auth.access_token; }
     refreshing = refreshing || send('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: auth.refresh_token } })
-      .then(setAuth, e => { if (e.status >= 400 && e.status < 500 && e.status !== 429) forget(); throw e.code === 'unavailable' ? e : { ...e, code: 'signed_out' }; })
+      .then(setAuth, e => { const now = stored(); if (now && auth && now.refresh_token !== auth.refresh_token && now.user?.id === auth.user?.id) { auth = now; return; } if (e.status >= 400 && e.status < 500 && e.status !== 429) forget(); throw e.code === 'unavailable' ? e : { ...e, code: 'signed_out' }; })
       .finally(() => { refreshing = null; });
     await refreshing;
     return auth.access_token;
@@ -572,6 +576,7 @@ const Cloud = SB && (() => {
   const loadRole = async () => {
     const r = auth ? (await api('/rest/v1/staff?select=role,name'))[0] : null;
     C.role = r?.role || ''; C.staffName = r?.name || '';
+    if (auth) { auth.role = C.role; auth.name = C.staffName; try { localStorage[KEY] = JSON.stringify(auth); } catch {} }
   };
   C.staffIn = async (u, p) => {
     setAuth(await send('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: u.includes('@') ? u : `${u.toLowerCase()}@${SB.staff}`, password: p } }));
@@ -1625,8 +1630,8 @@ const refDoc = () => clone(Store.data.matches[refId] || { st: 'live', clk: { run
 const saveRef = d => { d.dev = Store.DEV; d.ref = refUser; Store.save('matches/' + refId, d); };
 const stopClock = d => { if (d.clk.run) d.clk = { run: false, at: 0, acc: d.clk.acc + Date.now() - d.clk.at }; };
 const saveNote = () => Object.keys(Store.pending).length ? '<span class="chip red">Saving…</span>' : '<span class="mute sm">Saved ✓</span>';
-let refUser = (() => { try { return sessionStorage.ffRef || ''; } catch { return ''; } })();
-const setRef = u => { refUser = u; refId = null; try { sessionStorage.ffRef = u; } catch {} };
+let refUser = (() => { try { return localStorage.ffRef || ''; } catch { return ''; } })();
+const setRef = u => { refUser = u; refId = null; try { localStorage.ffRef = u; } catch {} };
 /* Trial sign-in only: it opens the screens but protects nothing, because the check runs on the phone.
    The real version must check the username and password on the server, which must also refuse scores without a valid session. */
 const signIn = async (u, p) => SB ? Cloud.staffIn(u, p) : TRIAL_USERS[u.toLowerCase()] === p;
