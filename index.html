@@ -340,6 +340,8 @@ html[lang=ar] .ar :is(h2,.btn,input,p,label){font-family:var(--body)}
 
 /* registration, the organiser's side */
 .rgs{display:grid;gap:10px} .rg{display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px} .rg img,.rg .noimg{width:96px;height:96px;border-radius:12px;object-fit:cover;flex:none;background:#1a1a1a} .rg .btn{min-height:44px;margin-top:8px} .rgt{width:100%;text-align:start}
+.rgl{display:inline-block;font-weight:700;font-size:14px;color:var(--sun);margin-top:4px} .rgl.ok{color:var(--green)}
+#regedit{position:fixed;inset:0;z-index:90;background:#000;display:flex;flex-direction:column} #regedit>.row{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)} #regedit iframe{flex:1;border:0;width:100%}
 
 </style>
 </head>
@@ -1562,13 +1564,15 @@ function pTeams() {
 }
 /* ---------- sheets ---------- */
 const sheetTop = (t, x = '') => `<div class="row">${x}<h2 class="sp">${t}</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>`;
+const plCard = (p, t, on, goals) => `${face(p, t, 84)}<i>${star(on, 22)}</i><span>${esc(p.name)}${p.cap ? ' (C)' : ''}</span><span class="mute sm">No. ${esc(p.n)}${p.gk ? ' · GK' : ''}${goals ? ` · ${ic('g', 12)} ${goals}` : ''}</span>`;
 const SHEETS = {
+  regapp: () => sheetRegApp(),
   signin: a => sheetSignin(a), settings: () => sheetSettings(), closed: () => sheetTop('Voting is closed') + '<p>This match has kicked off. Your vote was not sent.</p>',
   team(id) {
     const t = Store.data.teams[id];
     if (!t) return sheetTop('Team not found');
     const s = slotOfTeam(id), ms = T.matches.filter(m => s && (m.hs === s || m.as === s)), tt = { id, ...t }, g = Object.fromEntries(tally().g);
-    const squad = (t.players || []).filter(p => p.name).map(p => `<button class="pl" data-act="fav" data-k="p" data-id="${p.id}" aria-pressed="${isFav('p', p.id)}">${face(p, tt, 84)}<i>${star(isFav('p', p.id), 22)}</i><span>${esc(p.name)}${p.cap ? ' (C)' : ''}</span><span class="mute sm">No. ${esc(p.n)}${p.gk ? ' · GK' : ''}${g[p.id] ? ` · ${ic('g', 12)} ${g[p.id]}` : ''}</span></button>`).join('');
+    const squad = (t.players || []).filter(p => p.name).map(p => `<button class="pl" data-act="fav" data-k="p" data-id="${p.id}" aria-pressed="${isFav('p', p.id)}">${plCard(p, tt, isFav('p', p.id), g[p.id])}</button>`).join('');
     return sheetTop(esc(t.name), crest(tt, 64)) + `<button class="btn w star ${isFav('t', id) ? '' : 'y'}" data-act="fav" data-k="t" data-id="${id}" aria-pressed="${isFav('t', id)}">${star(isFav('t', id), 20)}${isFav('t', id) ? 'Favourite team' : 'Add to favourites'}</button>` + (s ? `<p class="mute">Group ${s[0]}</p>` : '') + (squad ? '<p class="mute sm">Press a player to add them to your favourites.</p>' : '') + `<div class="squad">${squad || '<p class="mute">Players are not registered yet.</p>'}</div>`
       + (ms.length ? `<h3>Team matches</h3><div class="grid">${ms.map(m => fixture(m)).join('')}</div>` : '');
   },
@@ -1661,7 +1665,7 @@ function pReferee() {
   if (!refId) {
     const n = night ?? curNight(), ms = T.matches.filter(m => m.night === n).sort(byOrder);
     const part = (h, st) => { const l = st === 'live' ? T.matches.filter(m => m.state === 'live').sort(byOrder) : ms.filter(m => m.state === st); return l.length ? `<h2>${h}</h2>${[1, 2].map(c => st === 'next' && l.find(m => m.court === c && onCourt(m))).filter(Boolean).map(m => `<p class="lock">Court ${m.court} is busy. Its next match opens when ${esc(sideName(onCourt(m), 0))} v ${esc(sideName(onCourt(m), 1))} ends.</p>`).join('')}${l.map(m => fixture(m, 'refopen', !sideTeam(m, 0) || !sideTeam(m, 1) || (st === 'next' && !!onCourt(m)))).join('')}` : ''; };
-    return `<div class="ref"><div class="row"><img src="${MARK}" alt="FootFit" style="height:44px"><div class="sp"><h2>${refTitle()}</h2><span class="mute sm">Signed in as ${esc(refUser)}</span></div><button class="btn o" data-act="logout">Sign out</button></div>${refTabs()}${refTab === 'dash' && hasDash() ? pDash() + '</div>' : refTab === 'reg' && isBoss() ? pReg() + '</div>' : `${nightTabs(n)}${part('Playing now', 'live')}${part('To play', 'next')}${part('Finished', 'done')}</div>`}`;
+    return `<div class="ref"><div class="row"><img src="${MARK}" alt="FootFit" style="height:44px"><div class="sp"><h2>${refTitle()}</h2><span class="mute sm">Signed in as ${esc(refUser)}</span></div><button class="btn o" data-act="logout">Sign out</button></div>${refTabs()}${refTab === 'dash' && hasDash() ? pDash() + '</div>' : refTab === 'reg' && hasDash() ? pReg() + '</div>' : `${nightTabs(n)}${part('Playing now', 'live')}${part('To play', 'next')}${part('Finished', 'done')}</div>`}`;
   }
   const m = T.byId[refId], d = m.d;
   const head = `<div class="row"><button class="btn o" data-act="refback">Matches</button><span class="sp mute sm">${esc(matchName(m))} · Court ${m.court}</span>${d ? saveNote() : ''}</div>`;
